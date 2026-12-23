@@ -2,6 +2,7 @@ import AppKit
 import Observation
 import ServiceManagement
 import SwiftUI
+import UniformTypeIdentifiers
 import WallpaperConfig
 import WallpaperEngine
 import WallpaperPacker
@@ -396,10 +397,28 @@ final class AppController {
     func fix(_ fix: Problem.Fix) {
         switch fix {
         case .chooseFolder: chooseOutputFolder()
-        case .openSettingsFile: NSWorkspace.shared.open(store.url)
+        case .openSettingsFile: openSettingsFile()
         case .openPrivacy: openSystemSettings("com.apple.settings.PrivacySecurity.extension?Privacy_FilesAndFolders")
         case .openLoginItems: SMAppService.openSystemSettingsLoginItems()
         }
+    }
+
+    /// Opens the settings file in the user's text editor. macOS knows no app for .conf files, so opening the
+    /// file by itself would only say that.
+    func openSettingsFile() {
+        store.flush()
+        let file = store.url
+        guard let editor = Self.editor(for: file) else { return showInFinder(file) }
+        NSWorkspace.shared.open([file], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            guard let error else { return }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self.notify("Could not open the settings file: \(error.localizedDescription)", isError: true) }
+            }
+        }
+    }
+
+    static func editor(for file: URL) -> URL? {
+        NSWorkspace.shared.urlForApplication(toOpen: file) ?? NSWorkspace.shared.urlForApplication(toOpen: .plainText)
     }
 
     func openSystemSettings(_ pane: String) {

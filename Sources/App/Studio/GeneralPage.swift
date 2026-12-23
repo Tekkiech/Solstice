@@ -22,7 +22,7 @@ struct GeneralPage: View {
             }
             PageSection(title: "Files", note: "The settings file is plain text. Edit it in any editor and the preview follows. The log holds times and sizes, for reporting a problem.") {
                 HStack {
-                    Button("Open Settings File") { NSWorkspace.shared.open(controller.store.url) }
+                    Button("Open Settings File") { controller.openSettingsFile() }
                     Button("Show Log") { if let url = Log.url { controller.showInFinder(url) } }
                 }
                 .controlSize(.small)

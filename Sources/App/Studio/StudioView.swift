@@ -55,15 +55,16 @@ struct StudioView: View {
                 HorizonSlider(value: controller.binding(\.horizon), range: Look.Limits.horizon, standard: Look().horizon)
             }
             .fixedSize(horizontal: false, vertical: true)
-            HStack(alignment: .top, spacing: 14) {
+            VStack(spacing: 6) {
                 DayScrubber(hour: $controller.hour, colours: controller.skyColours, light: controller.look.lightHour,
                             dark: controller.look.darkHour, sun: controller.moment.sun)
-                VStack(alignment: .trailing, spacing: 1) {
+                HStack(alignment: .firstTextBaseline) {
                     Text(DayScrubber.time(controller.hour)).font(.title3).monospacedDigit()
-                    Text(DayScrubber.describe(controller.moment.sun)).font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Text(DayScrubber.describe(controller.moment.sun)).foregroundStyle(.secondary)
                 }
-                .frame(width: 138, alignment: .trailing)
             }
+            .padding(.trailing, HorizonSlider.width + 8)  // as wide as the picture
             Spacer(minLength: 0)
         }
     }

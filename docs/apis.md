@@ -45,4 +45,5 @@ The dynamic tags themselves are **not in any header**. See `dynamic-tags.md`.
 | `SMAppService.mainApp` | `ServiceManagement.framework/Headers/SMAppService.h:91` | 13.0 | Open at login |
 | `ProcessInfo.beginActivity(options:reason:)` | `Foundation.framework/Headers/NSProcessInfo.h:409` | 10.9 | No App Nap or idle sleep during an export |
 | `glassEffect`, `.glassProminent`, `safeAreaBar`, `scrollEdgeEffectStyle` | SwiftUI interface | **26.0** | Liquid Glass, always behind `#available` |
+| `SCShareableContent.currentProcess`, `SCScreenshotManager.captureImage` | `ScreenCaptureKit.framework/Headers/SCShareableContent.h:159`, `SCScreenshotManager.h:153` | **14.4**, 14.0 | Pictures of the app's own windows for `--snapshots`, without a permission |
 | `onGeometryChange(for:of:action:)` with one new value | SwiftUICore interface | 13.0 | Measured panel height. The form with old and new values needs 15.0 |

@@ -11,6 +11,7 @@ struct HorizonSlider: View {
     @State private var keyboardUsed = false
 
     static let step = 0.01
+    static let width: CGFloat = 24
 
     var body: some View {
         GeometryReader { geo in
@@ -37,7 +38,7 @@ struct HorizonSlider: View {
                 .onEnded { _ in anchor = nil })
             .simultaneousGesture(TapGesture(count: 2).onEnded { value = standard })
         }
-        .frame(width: 24)
+        .frame(width: Self.width)
         .focusable()
         .focusEffectDisabled()
         .focused($focused)

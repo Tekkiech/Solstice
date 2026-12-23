@@ -121,6 +121,19 @@ final class LookStoreTests: XCTestCase {
         }
     }
 
+    /// TextEdit and other document apps write a new file elsewhere on the volume and swap it in.
+    func testEditorSaveIsSeen() throws {
+        let (store, inbox) = store()
+        for seed in [31, 32, 33] {
+            let elsewhere = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: store.url, create: true)
+            addTeardownBlock { try? FileManager.default.removeItem(at: elsewhere) }
+            let new = elsewhere.appendingPathComponent(store.url.lastPathComponent)
+            try "family=ridges\nseed=\(seed)\n".write(to: new, atomically: false, encoding: .utf8)
+            _ = try FileManager.default.replaceItemAt(store.url, withItemAt: new)
+            XCTAssertNotNil(inbox.wait { $0.look.seed == seed && $0.look.family == .ridges })
+        }
+    }
+
     func testInPlaceWriteIsSeen() throws {
         let (store, inbox) = store()
         for seed in [21, 22] {

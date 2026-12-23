@@ -95,6 +95,7 @@ enum Snapshots {
         let view = root.environment(\.controlActiveState, .key)
         let window = SnapshotWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
+        window.animationBehavior = .none  // a picture taken while it still grows into place is blurred
         if studio {
             StudioWindow.fill(window, with: view)
         } else {
@@ -138,7 +139,6 @@ enum Snapshots {
         guard let own = try await SCShareableContent.currentProcess.windows.first(where: { $0.windowID == number }) else { throw CocoaError(.fileNoSuchFile) }
         let filter = SCContentFilter(desktopIndependentWindow: own)
         let settings = SCStreamConfiguration()
-        // Not filter.contentRect: that is rounded up, which would stretch the picture a little.
         settings.width = Int(window.frame.width * CGFloat(filter.pointPixelScale))
         settings.height = Int(window.frame.height * CGFloat(filter.pointPixelScale))
         settings.showsCursor = false

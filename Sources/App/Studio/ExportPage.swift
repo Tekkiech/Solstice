@@ -53,7 +53,7 @@ struct ExportPage: View {
 
     private var kindNote: String {
         switch controller.preferences.kind {
-        case .solar: "Changes through the day with the real sun. macOS needs Location Services for Wallpaper to know where that is."
+        case .solar: "Changes through the day. With Location Services on for Wallpaper, macOS goes by the real sun where you are."
         case .appearance: "Two pictures, one for Light mode and one for Dark mode."
         }
     }

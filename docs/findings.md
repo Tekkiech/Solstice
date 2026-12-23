@@ -95,9 +95,12 @@ embedded file in its dependency output, so editing a shader rebuilds it.
 - **An app may capture its own windows without permission** from macOS 14.4, with
   `SCShareableContent.currentProcess` (the header says so, and no prompt appeared). Those pictures include
   Liquid Glass, which `cacheDisplay(in:to:)` leaves out: with a glass view in the window it drew nothing
-  behind it at all. Conditions found by testing: the window must touch a screen (one point is enough),
-  titled windows are pulled onto the screen unless `constrainFrameRect(_:to:)` is overridden, and
-  `SCContentFilter.contentRect` is rounded up, which blurs the picture if it is used for the size.
+  behind it at all. Conditions found by testing: the window must touch a screen (one point is enough), and
+  titled windows are pulled onto the screen unless `constrainFrameRect(_:to:)` is overridden.
+- **A window grows into place when it is ordered in.** A picture taken 120 ms later can show it at 99.5% of
+  its size, with soft text and edges. With `animationBehavior = .none`, 60 of 60 pictures were sharp.
+- **macOS has no app for `.conf` files** (the type is dynamic and `urlForApplication(toOpen:)` returns nil), so
+  the settings file is opened with the app for plain text.
 - **Controls draw differently in an inactive app**, so pictures taken while someone else has the keyboard
   show a grey main button in dark mode. Snapshots only take the keyboard when the Mac has been idle for 30 s.
 - **`.glassProminent` with the Graphite accent colour** is white on light grey, contrast 1.8:1 in light

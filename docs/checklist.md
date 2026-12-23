@@ -131,7 +131,19 @@ again then.
 
 ## 7. First launch of a release
 
-After a release is on GitHub:
+Before there is a release, mark a local build as downloaded:
+
+  ```sh
+  scripts/build-release.sh
+  ```
+  ```sh
+  xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" build/dist/HorizonGlass.app
+  ```
+  ```sh
+  open build/dist/HorizonGlass.app
+  ```
+
+Then do the second, third and fourth step below. After a release is on GitHub, do them all:
 
 - [ ] Download the zip **with a browser**. `gh` and `curl` do not mark a download, so macOS would not block it.
   Unzip it, move HorizonGlass to Applications and open it.
@@ -152,3 +164,5 @@ After a release is on GitHub:
   defaults delete tech.tekkiech.horizonglass.dev
   ```
   The wallpapers you exported are in `~/Pictures/HorizonGlass`. Move them to the Trash if you do not want them.
+- [ ] If you opened a release build in section 7 and do not want to keep it, quit it and do the same for
+  `HorizonGlass` without " dev" and `tech.tekkiech.horizonglass` without ".dev".

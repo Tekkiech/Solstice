@@ -50,7 +50,24 @@ Two things made the peak grow with the number of pictures:
 So memory follows the size of the finished file, about 6 MB per picture, and not the pixels, which are
 81 MB per picture. The gate was first written as "the peak at 16 pictures is within 10% of the peak at
 4", which assumed that nothing at all would grow, and the real encoder missed it (385 to 459 MB). It now
-checks what matters: less than 10 MB per added picture, and less than 600 MB in total.
+checks what matters: less than 7.5 MB per added picture, and less than 600 MB in total. The buffer leak
+above would fail it.
+
+### Worst case
+
+Quality and grain decide the size of the file, and with it the memory. All with 24 pictures at 6K:
+
+| Quality | Grain | File | Peak |
+|---|---|---|---|
+| 90% (default) | 15% (default) | 57 MB | 500 MB |
+| 95% | 100% | 319 MB | 1025 MB |
+| 100% | 100% | 519 MB | 1409 MB |
+
+Bytes per pixel at full grain go from 0.57 at 93% to 0.80 at 99% and 1.04 at 100%, so the app stops at
+95%. The peak at the most demanding settings is therefore about 1 GB. Two ways around ImageIO's copies
+were considered: a `CGDataConsumer` that writes to disk made it worse (888 MB instead of 713 MB for 8
+pictures, because ImageIO hands over the whole file in one piece), and writing the HEIF container without
+ImageIO would work but is a file format implementation to maintain. Not done.
 
 Disk space still has to exist in case the kernel needs it. `F_PREALLOCATE` reserves a frame's 81 MB in
 1.3 ms and fails with "No space left on device" when it cannot, which is a clean error in place of a
@@ -72,3 +89,22 @@ and no file is written. Cancel, quit and render errors all use this path.
 Since Xcode 26 the offline Metal compiler is a separate download. The app embeds its `.metal` files with
 C23 `#embed` and compiles them at launch, so a clean clone builds with Xcode alone. clang lists the
 embedded file in its dependency output, so editing a shader rebuilds it.
+
+## Interface
+
+- **An app may capture its own windows without permission** from macOS 14.4, with
+  `SCShareableContent.currentProcess` (the header says so, and no prompt appeared). Those pictures include
+  Liquid Glass, which `cacheDisplay(in:to:)` leaves out: with a glass view in the window it drew nothing
+  behind it at all. Conditions found by testing: the window must touch a screen (one point is enough),
+  titled windows are pulled onto the screen unless `constrainFrameRect(_:to:)` is overridden, and
+  `SCContentFilter.contentRect` is rounded up, which blurs the picture if it is used for the size.
+- **Controls draw differently in an inactive app**, so pictures taken while someone else has the keyboard
+  show a grey main button in dark mode. Snapshots only take the keyboard when the Mac has been idle for 30 s.
+- **`.glassProminent` with the Graphite accent colour** is white on light grey, contrast 1.8:1 in light
+  mode. The export button has its own tint, measured at 6.2:1 in light and 5.9:1 in dark.
+- **SwiftUI gestures accept `NSEvent`s sent with `window.sendEvent`**, without any permission, so a script
+  can check which axis a control follows. It found that a `DragGesture(minimumDistance: 1)` anchored at the
+  first event trails the pointer by that event's travel. Anchor at `startLocation`. `NSEvent.modifierFlags`
+  reads the real keyboard, so Option is covered by unit tests on `DragScale` instead.
+- **A `UserDefaults` suite becomes a file as soon as anything is written or removed**, and
+  `removePersistentDomain` leaves an empty one behind. Test runs only read theirs.

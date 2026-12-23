@@ -22,7 +22,7 @@ final class MappedFrame {
         // first tries to write a page out.
         var reservation = fstore_t(fst_flags: UInt32(F_ALLOCATEALL), fst_posmode: F_PEOFPOSMODE, fst_offset: 0, fst_length: off_t(length), fst_bytesalloc: 0)
         if fcntl(fd, F_PREALLOCATE, &reservation) != 0, errno == ENOSPC {
-            throw PackError.diskFull(what: "each picture needs", needed: Int64(length), free: folder.freeBytes ?? 0)
+            throw PackError.diskFull(needed: Int64(length), free: folder.freeBytes ?? 0)
         }
         guard ftruncate(fd, off_t(length)) == 0,
               let pointer = mmap(nil, length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0), pointer != MAP_FAILED
@@ -34,8 +34,10 @@ final class MappedFrame {
 }
 
 extension URL {
-    /// Space on this volume that macOS would make available for something the user asked for.
+    /// Space on this volume that macOS would make available for something the user asked for. Volumes that
+    /// cannot tell report 0 there, so the plain number counts too.
     var freeBytes: Int64? {
-        try? resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage
+        guard let values = try? resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]) else { return nil }
+        return max(values.volumeAvailableCapacityForImportantUsage ?? 0, Int64(values.volumeAvailableCapacity ?? 0))
     }
 }

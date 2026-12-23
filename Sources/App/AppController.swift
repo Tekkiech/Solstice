@@ -19,7 +19,7 @@ final class AppController {
     var hour: Double { didSet { if hour != oldValue { drawPreview() } } }
     var preferences: Preferences {
         didSet {
-            preferences.save(to: defaults, changedFrom: oldValue)
+            if !options.rendersOnly { preferences.save(to: defaults, changedFrom: oldValue) }
             if preferences.latitude != oldValue.latitude { lookChanged() }
             if preferences.outputFolder != oldValue.outputFolder { exportFailure = nil }
             if preferences.checksForUpdates, !oldValue.checksForUpdates { updates.checkIfDue() }
@@ -36,7 +36,7 @@ final class AppController {
     /// What is happening to the current export, nil if there is none.
     var exporting: ExportStatus?
     var lastExport: ExportResult?
-    var exportFailure: String?
+    var exportFailure: Problem?
     /// Set when the shaders or the GPU cannot be used.
     var renderFailure: String?
     /// What is wrong with the settings file.
@@ -51,7 +51,8 @@ final class AppController {
     // MARK: Parts
 
     @ObservationIgnored let defaults: UserDefaults
-    /// Folder and defaults suite of a render-only run, removed when it ends.
+    /// Folder of a render-only run, removed when it ends. Its defaults suite is only read, so it never
+    /// becomes a file.
     @ObservationIgnored private let scratch: URL?
     @ObservationIgnored let store: LookStore
     @ObservationIgnored let presetStore: PresetStore
@@ -271,7 +272,7 @@ final class AppController {
             Log.write(String(format: "export cancelled after %.2f s", seconds))
             notify("Export cancelled. Nothing was saved.")
         case .failure(let error):
-            exportFailure = error.localizedDescription
+            exportFailure = Self.problem(error)
             Log.write(String(format: "export failed after %.2f s: %@", seconds, error.localizedDescription))
         }
         if cyclesLeft > 0 { cyclesLeft -= 1; cyclesLeft > 0 ? cycle() : Log.write("cycles done") }
@@ -372,10 +373,7 @@ final class AppController {
     var problems: [Problem] {
         var list: [Problem] = []
         if let renderFailure { list.append(Problem(id: "gpu", text: renderFailure)) }
-        if let exportFailure {
-            let isFolder = exportFailure.contains("another folder")
-            list.append(Problem(id: "export", text: exportFailure, fix: exportFailure.contains("Files & Folders") ? .openPrivacy : isFolder ? .chooseFolder : nil))
-        }
+        if let exportFailure { list.append(exportFailure) }
         if !settingsIssues.isEmpty {
             let more = settingsIssues.count > 1 ? " (and \(settingsIssues.count - 1) more)" : ""
             list.append(Problem(id: "settings", text: "Settings file: \(settingsIssues[0])\(more)", fix: .openSettingsFile))
@@ -384,6 +382,15 @@ final class AppController {
             list.append(Problem(id: "login", text: "macOS is waiting for you to allow HorizonGlass in Login Items.", fix: .openLoginItems))
         }
         return list
+    }
+
+    static func problem(_ error: Error) -> Problem {
+        let fix: Problem.Fix? = switch (error as? PackError)?.remedy {
+        case .chooseFolder: .chooseFolder
+        case .privacySettings: .openPrivacy
+        case nil: nil
+        }
+        return Problem(id: "export", text: error.localizedDescription, fix: fix)
     }
 
     func fix(_ fix: Problem.Fix) {
@@ -470,11 +477,9 @@ final class AppController {
 
     // MARK: Tests (LaunchOptions)
 
-    /// Removes what a render-only run needed.
     func removeScratch() {
         guard let scratch else { return }
         try? FileManager.default.removeItem(at: scratch)
-        if options.defaultsSuite == nil { defaults.removePersistentDomain(forName: scratch.lastPathComponent) }
     }
 
     private func runLaunchTasks() {

@@ -91,9 +91,10 @@ public final class Exporter: Sendable {
     public func export(_ job: ExportJob, to folder: URL, control: ExportControl = ExportControl(), progress: @escaping Progress = { _ in }) throws -> ExportResult {
         let start = ContinuousClock.now
         let plan = ExportPlan(job), curve = SolarCurve(latitude: job.latitude)
-        try Self.checkSpace(job, frames: plan.frames.count, folder: folder)
+        try Self.checkSpace(job, frames: plan.frames.count)
         let partial = try PartialFolder(in: folder)
         defer { partial.remove() }
+        try Self.checkSpace(job, frames: plan.frames.count, in: folder)
 
         let name = PresetStore.clean(job.name)
         let file = partial.url.appendingPathComponent(name + ".heic")
@@ -147,13 +148,17 @@ public final class Exporter: Sendable {
         }
     }
 
-    private static func checkSpace(_ job: ExportJob, frames: Int, folder: URL) throws {
+    /// Every picture's temporary file exists until the last one is encoded.
+    private static func checkSpace(_ job: ExportJob, frames: Int) throws {
         let margin: Int64 = 500_000_000
-        // Every frame's temporary file exists until the last one is encoded.
-        let working = Int64(job.size.pixels * WallpaperRenderer.bytesPerPixel) * Int64(frames) + margin
-        if let free = FileManager.default.temporaryDirectory.freeBytes, free < working {
-            throw PackError.diskFull(what: "drawing needs", needed: working, free: free)
-        }
+        let needed = Int64(job.size.pixels * WallpaperRenderer.bytesPerPixel) * Int64(frames) + margin
+        if let free = FileManager.default.temporaryDirectory.freeBytes, free < needed { throw PackError.diskFull(needed: needed, free: free) }
+    }
+
+    /// The largest file measured, all grain at 95% quality, has 0.65 bytes per pixel. Most have about 0.1.
+    private static func checkSpace(_ job: ExportJob, frames: Int, in folder: URL) throws {
+        let needed = Int64(Double(job.size.pixels * frames) * 0.7)
+        if let free = folder.freeBytes, free < needed { throw PackError.folderFull(folder: PackError.shown(folder), needed: needed, free: free) }
     }
 
     /// Reads the finished file back: picture count, sizes, depth, and the tag exactly as intended.

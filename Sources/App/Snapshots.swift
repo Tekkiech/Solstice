@@ -33,7 +33,7 @@ enum Snapshots {
             ("exporting", { $0.exporting = .init(name: "Dusk", drawn: 4, total: 16) }),
             ("done", { $0.lastExport = sample }),
             ("trouble", {
-                $0.exportFailure = PackError.cannotWrite(folder: "/Volumes/Backup", reason: "the disk is read-only.").localizedDescription
+                $0.exportFailure = AppController.problem(PackError.cannotWrite(folder: "/Volumes/Backup", reason: "the disk is read-only."))
                 $0.settingsIssues = ["horizon=9 is outside 0.15 to 0.85, so 0.85 is used", "seed=x is not a whole number, so 7 is used"]
                 $0.notify("Export cancelled. Nothing was saved.")
                 $0.updates.available = .init(version: "9.9.9", page: URL(string: "https://example.com")!, zip: nil, checksum: nil)

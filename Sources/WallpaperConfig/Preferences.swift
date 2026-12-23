@@ -23,7 +23,9 @@ public struct Preferences: Equatable, Sendable {
     public var checksForUpdates = true
 
     public static let frameCounts = 8...24
-    public static let qualities = 0.5...1.0
+    /// Not up to 1: the last 5% makes the file 60% larger, and with it the memory an export needs
+    /// (docs/findings.md), for no visible difference.
+    public static let qualities = 0.5...0.95
     public static let latitudes = -66.0...66.0
 
     private enum Key: String { case exportKind, exportSize, exportFrames, exportQuality, latitude, outputFolder, checksForUpdates }

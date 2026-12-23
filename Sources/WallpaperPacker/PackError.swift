@@ -4,7 +4,10 @@ import Foundation
 public enum PackError: LocalizedError, Equatable {
     case cannotWrite(folder: String, reason: String)
     case notAllowed(folder: String)
-    case diskFull(what: String, needed: Int64, free: Int64)
+    /// No room for the pictures while they are drawn (on the startup disk).
+    case diskFull(needed: Int64, free: Int64)
+    /// No room for the finished wallpaper where it should go.
+    case folderFull(folder: String, needed: Int64, free: Int64)
     case frame(Int, String)
     case encoder(String)
     case verification(String)
@@ -17,8 +20,10 @@ public enum PackError: LocalizedError, Equatable {
             "Nothing can be saved in \(folder): \(reason) Choose another folder in Export."
         case .notAllowed(let folder):
             "macOS does not let HorizonGlass save in \(folder). Allow it in System Settings › Privacy & Security › Files & Folders, or choose another folder in Export."
-        case .diskFull(let what, let needed, let free):
-            "Not enough disk space: \(what) \(size(needed)), and \(size(free)) is free."
+        case .diskFull(let needed, let free):
+            "Not enough disk space: drawing needs \(size(needed)) for a moment, and \(size(free)) is free. Choose fewer pictures or free some space."
+        case .folderFull(let folder, let needed, let free):
+            "Not enough space in \(folder): the wallpaper can take up to \(size(needed)), and \(size(free)) is free. Choose another folder in Export or free some space."
         case .frame(let index, let reason):
             "Picture \(index + 1) could not be drawn: \(reason) Nothing was saved."
         case .encoder(let reason):
@@ -30,6 +35,18 @@ public enum PackError: LocalizedError, Equatable {
         }
     }
 
+    /// What the app can open to help with it.
+    public enum Remedy: Sendable { case chooseFolder, privacySettings }
+    public var remedy: Remedy? {
+        switch self {
+        case .cannotWrite, .folderFull: .chooseFolder
+        case .notAllowed: .privacySettings
+        default: nil
+        }
+    }
+
+    static func shown(_ folder: URL) -> String { (folder.path as NSString).abbreviatingWithTildeInPath }
+
     /// A file system error about `folder`, told apart by cause.
     static func writing(to folder: URL, _ error: Error) -> PackError {
         var codes: [Int32] = []
@@ -38,7 +55,7 @@ public enum PackError: LocalizedError, Equatable {
             if e.domain == NSPOSIXErrorDomain { codes.append(Int32(e.code)) }
             next = e.userInfo[NSUnderlyingErrorKey] as? NSError
         }
-        let path = (folder.path as NSString).abbreviatingWithTildeInPath
+        let path = shown(folder)
         // EPERM is macOS's privacy protection refusing; EACCES is ordinary file permissions.
         if codes.contains(EPERM) { return .notAllowed(folder: path) }
         if codes.contains(EACCES) { return .cannotWrite(folder: path, reason: "you do not have permission to change it.") }

@@ -1,0 +1,4 @@
+module ShaderSource {
+    header "HGShaders.h"
+    export *
+}

@@ -1,0 +1,63 @@
+// The values Swift hands to the shaders. One definition for both sides: this file is imported by Swift
+// as part of the ShaderSource module, and its text is compiled by Metal ahead of the .metal files.
+#ifndef HG_UNIFORMS_H
+#define HG_UNIFORMS_H
+
+#ifdef __METAL_VERSION__
+#include <metal_stdlib>
+typedef metal::float4 hg_float4;
+typedef metal::float2 hg_float2;
+typedef metal::uint2 hg_uint2;
+typedef float hg_float;
+typedef metal::uint32_t hg_uint;
+#else
+#include <simd/simd.h>
+#include <stdint.h>
+typedef simd_float4 hg_float4;
+typedef simd_float2 hg_float2;
+typedef simd_uint2 hg_uint2;
+typedef float hg_float;
+typedef uint32_t hg_uint;
+#endif
+
+/// Everything that is the same for the whole picture. Colours are Oklab: L, a, b, unused.
+/// Positions are in units of the picture's height, with x from the left and y from the bottom.
+typedef struct {
+    hg_float4 zenith;      // top of the backdrop
+    hg_float4 upper;       // middle of the backdrop
+    hg_float4 lower;       // backdrop at the horizon
+    hg_float4 glow;        // sunlight
+    hg_float4 farBody;     // the most distant layer
+    hg_float4 midBody;
+    hg_float4 nearBody;    // the closest layer
+    hg_float4 accent;      // rims and highlights
+
+    hg_float2 imageSize;   // pixels
+    hg_float2 sun;         // may be below the horizon or outside the picture
+
+    hg_float horizon;      // 0 bottom, 1 top
+    hg_float relief;       // 0 flat, 1 tall
+    hg_float softness;     // 0 crisp, 1 hazy
+    hg_float grain;        // 0 none, 1 strong
+    hg_float glowStrength; // how much light the sun adds
+    hg_float night;        // 0 day, 1 stars out
+
+    hg_uint layers;
+    hg_uint seed;
+    hg_uint samples;       // per pixel, 1 to 8
+    hg_uint reserved;
+} HGScene;
+
+/// The part of the picture one dispatch draws.
+typedef struct {
+    hg_uint2 origin;       // pixels from the top left
+    hg_uint stride;        // pixels per row of the output buffer
+    hg_uint reserved;
+} HGTile;
+
+#ifndef __METAL_VERSION__
+_Static_assert(sizeof(HGScene) == 192, "HGScene must match the shader");
+_Static_assert(sizeof(HGTile) == 16, "HGTile must match the shader");
+#endif
+
+#endif

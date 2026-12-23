@@ -1,0 +1,11 @@
+.DS_Store
+build/
+DerivedData/
+*.xcodeproj/
+xcuserdata/
+xcconfig/Signing.local.xcconfig
+
+# Signing material never belongs here
+*.p12
+*.pem
+*.keychain-db

@@ -1,0 +1,74 @@
+# Findings
+
+Measured on an M1 Pro with 16 GB, macOS 27.3.1, Xcode 27.3. "Peak" is
+`ledger_phys_footprint_peak`, the number Activity Monitor calls Memory.
+
+## Bounded memory for many 6K frames (phase 3)
+
+`CGImageDestination` keeps the pixels of **every** frame until `CGImageDestinationFinalize` returns. All
+encoding happens inside that call. Rendering frames one at a time is therefore not enough.
+
+6016×3384, one `CGImageDestination`, synthetic frames:
+
+| How the frame reaches ImageIO | Bits | Frames | Peak |
+|---|---|---|---|
+| Ordinary image in memory | 8 | 6 | 639 MB, growing 81 MB per frame |
+| Drawn on demand, pointer callback | 8 | 6 | 639 MB. Asked for one at a time, but all released at the end |
+| Drawn on demand, copy callback | 8 | 16 | 1541 MB. CoreGraphics keeps its own copy of each |
+| Drawn on demand, pointer callback | 10 | 16 | 1663 MB |
+| **Drawn on demand into a mapped temporary file** | 10 | 6 | 352 MB |
+| **Drawn on demand into a mapped temporary file** | 10 | 16 | **359 MB** |
+
+The last approach is what the app uses. Each frame is a `MAP_SHARED` mapping of a file that is unlinked
+as soon as it is opened. ImageIO may keep its pointer for as long as it likes, the contents stay valid,
+and the kernel can write the pages out when memory is short, so they do not count towards the app's
+footprint. The 16-frame file is byte for byte the same as the one made from ordinary memory. With memory
+to spare almost nothing reaches the disk: 4.7 MB of traffic during a run that mapped 1.3 GB.
+
+Because the file has no name, a crash or `kill -9` cannot leave it behind.
+
+### Real exports
+
+The table above used synthetic frames. With frames drawn by Metal and encoded for real (Horizon Light,
+quality 0.9), one export at a time:
+
+| Size | Pictures | Peak | File | Time |
+|---|---|---|---|---|
+| 6016×3384 | 2 | 370 MB | 4.0 MB | 1.0 s |
+| 6016×3384 | 16 | 465 MB | 38.0 MB | 7.8 s |
+| 6016×3384 | 24 | 500 MB | 57.0 MB | 11.5 s |
+| 5120×2880 | 16 | 350 MB | 28.5 MB | 6.3 s |
+
+Two things made the peak grow with the number of pictures:
+
+- **Metal's tile buffers.** 4.25 MB per picture, freed only when `Finalize` returned, because every
+  callback runs inside that one call and shares its autorelease pool. A pool per picture fixed it.
+- **The compressed file.** ImageIO keeps the encoded pictures in memory and then assembles a second copy
+  before writing. Tracing the footprint after each step showed the last rise inside `Finalize`, not in
+  this app's check or checksum afterwards. This part cannot be avoided through ImageIO.
+
+So memory follows the size of the finished file, about 6 MB per picture, and not the pixels, which are
+81 MB per picture. The gate was first written as "the peak at 16 pictures is within 10% of the peak at
+4", which assumed that nothing at all would grow, and the real encoder missed it (385 to 459 MB). It now
+checks what matters: less than 10 MB per added picture, and less than 600 MB in total.
+
+Disk space still has to exist in case the kernel needs it. `F_PREALLOCATE` reserves a frame's 81 MB in
+1.3 ms and fails with "No space left on device" when it cannot, which is a clean error in place of a
+crash later.
+
+## Ten bits
+
+A CGImage in `RGB101010` format gives a 10-bit HEIC (`Depth` 10, Display P3) at 4 bytes per pixel. A
+16-bit source also gives 10 bits and costs twice the memory. The wallpapers Apple installs on macOS 27.3.1
+are 8-bit.
+
+## Stopping an export
+
+When a frame's callback returns NULL, ImageIO asks once more, then `Finalize` returns false within 20 ms
+and no file is written. Cancel, quit and render errors all use this path.
+
+## Shaders without the Metal toolchain
+
+Since Xcode 26 the offline Metal compiler is a separate download. The app embeds its `.metal` files with
+C23 `#embed` and compiles them at launch, so a clean clone builds with Xcode alone. clang lists the
+embedded file in its dependency output, so editing a shader rebuilds it.

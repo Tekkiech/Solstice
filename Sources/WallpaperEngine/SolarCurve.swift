@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where the sun is, in degrees. Azimuth runs clockwise from north.
-public struct SunPosition: Equatable, Sendable, Codable {
+public struct SunPosition: Hashable, Sendable, Codable {
     public var altitude: Double
     public var azimuth: Double
     public init(altitude: Double, azimuth: Double) { self.altitude = altitude; self.azimuth = azimuth }

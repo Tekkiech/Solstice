@@ -44,8 +44,9 @@ struct Options {
         }
     }
 
-    var look: Look {
-        var look = Look()
+    /// The look these options describe, starting from `base`.
+    func look(_ base: Look = Look()) -> Look {
+        var look = base
         if let name = string("family") {
             guard let family = Family(rawValue: name) else { fail("no family \(name)") }
             look.family = family
@@ -60,7 +61,17 @@ struct Options {
         if let v = double("grain") { look.grain = v }
         return look
     }
+    /// `--look <file.conf>` reads a settings file or a preset; the other options are applied on top.
+    var look: Look { look(string("look").map(readLook) ?? Look()) }
     var curve: SolarCurve { SolarCurve(latitude: double("latitude") ?? 45) }
+}
+
+func readLook(_ path: String) -> Look {
+    guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { fail("cannot read \(path)") }
+    var issues: [String] = []
+    let look = Look(ConfFile(text: text), issues: &issues)
+    if !issues.isEmpty { fail("\(path): \(issues.joined(separator: "; "))") }
+    return look
 }
 
 func writePNG(_ image: CGImage, to path: String) {
@@ -82,25 +93,24 @@ do {
         print(String(format: "%@ hour %.2f altitude %.1f: gpu %.1f ms, %d tiles, longest %.1f ms, setup %.0f ms", moment.look.family.rawValue,
                      moment.hour, moment.sun.altitude, stats.gpu * 1000, stats.tiles, stats.longestTile * 1000, renderer.setupSeconds * 1000))
     case "sheet":
-        // Families down, one option varied across.
-        guard let out = options.plain.first else { fail("hgtool sheet <out.png> [--families a,b] [--vary hour=6,12,18] …") }
+        // Families, or looks from files, down; one option varied across.
+        guard let out = options.plain.first else { fail("hgtool sheet <out.png> [look.conf …] [--families a,b] [--vary hour=6,12,18] …") }
         let renderer = try WallpaperRenderer()
         let families = options.string("families")?.split(separator: ",").compactMap { Family(rawValue: String($0)) } ?? Family.allCases
+        let rows = options.plain.count > 1 ? options.plain.dropFirst().map(readLook) : families.map { var look = Look(); look.family = $0; return look }
         let parts = (options.string("vary") ?? "hour=1,5.4,6.2,9,12,17.7,18.5,22").split(separator: "=", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { fail("--vary takes name=value,value,…") }
         let values = parts[1].split(separator: ",").map(String.init)
         let cell = options.size("size", PixelSize(480, 270)), gap = 6
-        let context = CGContext(data: nil, width: values.count * (cell.width + gap) - gap, height: families.count * (cell.height + gap) - gap,
+        let context = CGContext(data: nil, width: values.count * (cell.width + gap) - gap, height: rows.count * (cell.height + gap) - gap,
                                 bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.displayP3)!,
                                 bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-        for (row, family) in families.enumerated() {
+        for (row, base) in rows.enumerated() {
             for (column, value) in values.enumerated() {
                 let varied = options.with(parts[0], value)
-                var look = varied.look
-                look.family = family
-                let moment = Moment(look: look, curve: varied.curve, hour: varied.double("hour") ?? 18)
+                let moment = Moment(look: varied.look(base), curve: varied.curve, hour: varied.double("hour") ?? 18)
                 let image = try renderer.image(moment, size: cell).image
-                context.draw(image, in: CGRect(x: column * (cell.width + gap), y: (families.count - 1 - row) * (cell.height + gap),
+                context.draw(image, in: CGRect(x: column * (cell.width + gap), y: (rows.count - 1 - row) * (cell.height + gap),
                                                width: cell.width, height: cell.height))
             }
         }

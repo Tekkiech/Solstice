@@ -63,6 +63,11 @@ public struct ExportResult: Equatable, Sendable {
     public var tiles: Int
     public var gpuSeconds: Double
     public var seconds: Double
+
+    public init(folder: URL, wallpaper: URL, bytes: Int, frames: Int, tiles: Int, gpuSeconds: Double, seconds: Double) {
+        (self.folder, self.wallpaper, self.bytes, self.frames, self.tiles) = (folder, wallpaper, bytes, frames, tiles)
+        (self.gpuSeconds, self.seconds) = (gpuSeconds, seconds)
+    }
 }
 
 /// Draws a wallpaper and saves it as `<folder>/<name>/<name>.heic` with a manifest.json. The folder

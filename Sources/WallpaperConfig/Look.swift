@@ -18,7 +18,7 @@ public enum Family: String, CaseIterable, Codable, Sendable, Identifiable {
 
 /// Everything that decides what a wallpaper looks like. The settings file and presets hold exactly
 /// this. How it is exported (size, frames, folder) belongs to the Mac and lives in `Preferences`.
-public struct Look: Equatable, Sendable, Codable {
+public struct Look: Hashable, Sendable, Codable {
     public var family = Family.horizon
     /// Picks the shapes. The same number always gives the same picture.
     public var seed = 7

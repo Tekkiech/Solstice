@@ -113,7 +113,12 @@ targets:
   HorizonGlassTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [Tests/Unit]
+    # The parts of the app that are plain logic are compiled into the tests.
+    sources:
+      - Tests/Unit
+      - Sources/App/LaunchOptions.swift
+      - Sources/App/Controls/DragScale.swift
+      - Sources/App/Updates/Version.swift
     dependencies:
       - target: WallpaperPacker
     settings:

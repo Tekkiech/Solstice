@@ -15,7 +15,7 @@ public struct PixelSize: Equatable, Hashable, Sendable, Codable, CustomStringCon
 }
 
 /// A look at one time of day: everything a shader needs, for any size.
-public struct Moment: Equatable, Sendable {
+public struct Moment: Hashable, Sendable {
     public let look: Look
     public let hour: Double
     public let sun: SunPosition

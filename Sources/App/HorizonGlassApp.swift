@@ -2,8 +2,14 @@ import SwiftUI
 
 @main
 struct HorizonGlassApp: App {
+    @State private var controller = AppController()
+
     var body: some Scene {
-        MenuBarExtra("HorizonGlass", systemImage: "sun.horizon") { Text("HorizonGlass") }
-            .menuBarExtraStyle(.window)
+        MenuBarExtra {
+            PanelView(controller: controller)
+        } label: {
+            Image(nsImage: MenuBarIcon.image(controller.iconState))
+        }
+        .menuBarExtraStyle(.window)
     }
 }

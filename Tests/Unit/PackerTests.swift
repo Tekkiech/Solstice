@@ -42,9 +42,20 @@ final class ExporterTests: XCTestCase {
         ExportJob(look: Look(), kind: kind, size: PixelSize(640, 360), frames: 8, quality: 0.8, latitude: 45, name: name)
     }
 
+    /// GitHub's virtual Macs have listed a HEIC encoder that refuses every picture
+    /// (actions/runner-images#9791). There, one small picture is tried first, without our own writer.
+    /// Anywhere else a missing encoder is a failure, because the app cannot work without it.
+    private static let isVirtualMacWithoutEncoder: Bool = {
+        guard ProcessInfo.processInfo.environment["CI"] != nil else { return false }
+        let size = PixelSize(640, 360), pixels = Data(count: size.pixels * WallpaperRenderer.bytesPerPixel) as CFData
+        guard let image = WallpaperRenderer.wrap(CGDataProvider(data: pixels)!, size: size),
+              let destination = CGImageDestinationCreateWithData(NSMutableData(), "public.heic" as CFString, 1, nil) else { return true }
+        CGImageDestinationAddImage(destination, image, nil)
+        return !CGImageDestinationFinalize(destination)
+    }()
+
     private func exporter(failing: Int? = nil) throws -> Exporter {
-        let types = CGImageDestinationCopyTypeIdentifiers() as! [String]
-        try XCTSkipUnless(types.contains("public.heic"), "no HEIC encoder on this machine")
+        try XCTSkipIf(Self.isVirtualMacWithoutEncoder, "this virtual Mac cannot encode 10-bit HEIC")
         return Exporter(renderer: try RendererTests.renderer.get(), appName: "Tests 1.0", failing: failing)
     }
 
@@ -104,14 +115,14 @@ final class ExporterTests: XCTestCase {
     }
 
     func testFailedPictureLeavesNothing() throws {
-        let folder = temporaryFolder(self)
-        XCTAssertThrowsError(try exporter(failing: 3).export(job(), to: folder)) { XCTAssertEqual($0 as? PackError, .frame(3, "test failure.")) }
+        let folder = temporaryFolder(self), exporter = try exporter(failing: 3)
+        XCTAssertThrowsError(try exporter.export(job(), to: folder)) { XCTAssertEqual($0 as? PackError, .frame(3, "test failure.")) }
         XCTAssertEqual(contents(folder), [])
     }
 
     func testCancelLeavesNothing() throws {
-        let folder = temporaryFolder(self), control = ExportControl()
-        XCTAssertThrowsError(try exporter().export(job(), to: folder, control: control) { if $0 == 2 { control.cancel() } }) {
+        let folder = temporaryFolder(self), control = ExportControl(), exporter = try exporter()
+        XCTAssertThrowsError(try exporter.export(job(), to: folder, control: control) { if $0 == 2 { control.cancel() } }) {
             XCTAssertEqual($0 as? PackError, .cancelled)
         }
         XCTAssertEqual(contents(folder), [])
@@ -132,10 +143,10 @@ final class ExporterTests: XCTestCase {
     }
 
     func testUnwritableFolder() throws {
-        let folder = temporaryFolder(self)
+        let folder = temporaryFolder(self), exporter = try exporter()
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path) }
-        XCTAssertThrowsError(try exporter().export(job(), to: folder)) {
+        XCTAssertThrowsError(try exporter.export(job(), to: folder)) {
             guard case .cannotWrite(_, let reason)? = $0 as? PackError else { return XCTFail("\($0)") }
             XCTAssertEqual(reason, "you do not have permission to change it.")
         }

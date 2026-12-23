@@ -44,11 +44,13 @@ enum UpdateInstaller {
         Log.write("update: installed \(version), starting it")
     }
 
-    /// Waits for this process to end, then opens the app again.
+    /// Waits for this process to end, then opens the app again with the options this copy was started with.
+    /// A normal launch has none. A test keeps its own folders that way.
     @MainActor static func relaunch() {
         let shell = Process()
         shell.executableURL = URL(fileURLWithPath: "/bin/sh")
-        shell.arguments = ["-c", "while kill -0 \(getpid()) 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        shell.arguments = ["-c", "while kill -0 \(getpid()) 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open \"$0\" --args \"$@\"", Bundle.main.bundlePath]
+            + CommandLine.arguments.dropFirst()
         do { try shell.run() } catch { Log.write("update: could not start the new version: \(error.localizedDescription)") }
         NSApp.terminate(nil)
     }

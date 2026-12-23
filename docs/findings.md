@@ -108,3 +108,15 @@ embedded file in its dependency output, so editing a shader rebuilds it.
   reads the real keyboard, so Option is covered by unit tests on `DragScale` instead.
 - **A `UserDefaults` suite becomes a file as soon as anything is written or removed**, and
   `removePersistentDomain` leaves an empty one behind. Test runs only read theirs.
+
+## Release
+
+- **A virtual Mac may have no working HEIC encoder.** GitHub's runners listed one that refused every picture
+  ([actions/runner-images#9791](https://github.com/actions/runner-images/issues/9791)). On CI the exporter's
+  tests first try to encode one small picture and are skipped, with a warning on the run, if that fails.
+  `scripts/gate.zsh` covers them on a real Mac.
+- **`codesign` on a normal Mac finds an identity in a keychain that is not on the search list** when given
+  `--keychain`. Only GitHub's runners need the list changed, so `build-release.sh` changes it only there.
+- **The updater test starts from the weakest attack that matters**: a certificate with the same name and
+  another key. With the requirement check removed, that download was installed.
+- **An `XCTSkip` thrown inside `XCTAssertThrowsError` is not a skip.** It counts as the error under test.

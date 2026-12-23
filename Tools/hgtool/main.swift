@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import SwiftUI
 import WallpaperConfig
 import WallpaperEngine
 import WallpaperPacker
@@ -81,6 +82,44 @@ func writePNG(_ image: CGImage, to path: String) {
     guard CGImageDestinationFinalize(destination) else { fail("cannot write \(path)") }
 }
 
+/// The app icon: part of a sunset, in the shape macOS expects (824 of 1024 px, continuous corners).
+func icon(_ renderer: WallpaperRenderer) throws -> CGImage {
+    let canvas = 1024.0, body = CGRect(x: 100, y: 100, width: 824, height: 824)
+    var look = Look()
+    (look.seed, look.horizon, look.relief, look.layers, look.grain, look.vividness) = (4, 0.42, 0.9, 3, 0, 1.2)
+    // Drawn larger than needed and cropped, so that the sun still shows at 32 px.
+    let zoom = 1.2, side = body.width * zoom
+    let picture = try renderer.image(Moment(look: look, curve: SolarCurve(latitude: 45), hour: 17.6), size: PixelSize(Int(side), Int(side))).image
+    let context = CGContext(data: nil, width: Int(canvas), height: Int(canvas), bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    let shape = RoundedRectangle(cornerRadius: 185, style: .continuous).path(in: body).cgPath
+    context.saveGState()
+    context.setShadow(offset: CGSize(width: 0, height: -10), blur: 24, color: CGColor(gray: 0, alpha: 0.35))
+    context.addPath(shape)
+    context.fillPath()
+    context.restoreGState()
+    context.addPath(shape)
+    context.clip()
+    context.draw(picture, in: CGRect(x: body.maxX - side * 0.93, y: body.minY - side * 0.08, width: side, height: side))
+    // A rim of light, brightest at the top, as on a pane of glass.
+    context.addPath(shape)
+    context.setLineWidth(10)
+    context.replacePathWithStrokedPath()
+    context.clip()
+    let light = [CGColor(gray: 1, alpha: 0.55), CGColor(gray: 1, alpha: 0.08)] as CFArray
+    context.drawLinearGradient(CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.extendedGray), colors: light, locations: [0, 1])!,
+                               start: CGPoint(x: 0, y: body.maxY), end: CGPoint(x: 0, y: body.minY), options: [])
+    return context.makeImage()!
+}
+
+func scaled(_ image: CGImage, to side: Int) -> CGImage {
+    let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.interpolationQuality = .high
+    context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+    return context.makeImage()!
+}
+
 let options = Options(Array(CommandLine.arguments.dropFirst(2)))
 do {
     switch CommandLine.arguments.dropFirst().first {
@@ -148,8 +187,21 @@ do {
         case nil:
             fail("no dynamic wallpaper tag")
         }
+    case "icon":
+        guard let out = options.plain.first else { fail("hgtool icon <AppIcon.appiconset>") }
+        let master = try icon(try WallpaperRenderer())
+        var entries: [String] = []
+        for points in [16, 32, 128, 256, 512] {
+            for scale in [1, 2] {
+                let name = "icon-\(points)@\(scale)x.png"
+                writePNG(scaled(master, to: points * scale), to: "\(out)/\(name)")
+                entries.append("    { \"filename\" : \"\(name)\", \"idiom\" : \"mac\", \"scale\" : \"\(scale)x\", \"size\" : \"\(points)x\(points)\" }")
+            }
+        }
+        let contents = "{\n  \"images\" : [\n\(entries.joined(separator: ",\n"))\n  ],\n  \"info\" : { \"author\" : \"xcode\", \"version\" : 1 }\n}\n"
+        try contents.write(toFile: "\(out)/Contents.json", atomically: true, encoding: .utf8)
     default:
-        fail("usage: hgtool render|sheet|export|inspect …")
+        fail("usage: hgtool render|sheet|export|inspect|icon …")
     }
 } catch {
     fail(error.localizedDescription)

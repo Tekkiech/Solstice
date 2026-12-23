@@ -56,6 +56,16 @@ place of `si`. HorizonGlass does not write this one.
 No solar wallpaper is installed by default (Solar Gradients is a download), so its keys have not been
 read from an Apple file.
 
+## Location
+
+macOS's own text for a solar wallpaper is "This wallpaper changes throughout the day, based on your
+location." if it may use the location, and "This wallpaper changes throughout the day." if not
+(`WallpaperImageExtension.appex/Contents/Resources/Localizable.loctable`, macOS 27.3.1). The extension has
+the location entitlement. How it picks a picture without a location is not documented and was not tested.
+
+The same file has the names of the options in System Settings: Dynamic, Automatic, Light (Still) and
+Dark (Still).
+
 ## Where the references disagree
 
 - **`ap` in a solar file.** timewall treats it as optional; wallpapper writes it only when asked.

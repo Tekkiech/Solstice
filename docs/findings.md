@@ -111,8 +111,10 @@ embedded file in its dependency output, so editing a shader rebuilds it.
   reads the real keyboard, so Option is covered by unit tests on `DragScale` instead.
 - **An app can move into the Dock and out again** with `setActivationPolicy`. macOS hands over the menu bar when an app becomes
   active. One that is active already, because someone opened it again from Applications, keeps the menus of the app before.
-  Activating later, `deactivate` and hiding the menu bar for a moment did not help. `NSApp.hide`, then activating on
-  `didResignActive`, did, in 60 ms. After the last window closes, macOS gives the keyboard back by itself.
+  Taking the Dock icon a moment earlier, `deactivate`, setting the menu again and hiding the menu bar for a moment did not
+  help. What works is to step back with `NSApp.hide` and to come forward one turn of the run loop after
+  `didResignActive`. Coming forward from within that notification worked in 1 of 8 openings, a turn later in all of
+  them. After the last window closes, macOS gives the keyboard back by itself.
 - **`NSApp.isActive` is true while only the panel of a `MenuBarExtra` is open.** `NSRunningApplication.current.isActive` is
   not, and that is what macOS goes by.
 - **The panel of a `MenuBarExtra` has to be closed with `dismiss`.** After `NSWindow.close` SwiftUI takes it for open, and the

@@ -244,13 +244,11 @@ check_installer() { # "Use as Screen Saver" and "Remove", into a folder of its o
   run --saver-dir $folder --test-remove-saver; check "installer: removes it" wait_log 'saver: removed' 10; stop
   [[ -z $(ls -A $folder) && ! -e "$T/$ME/support/Screen Saver.conf" ]]; result "installer: leaves nothing behind" $?
 }
-check_studio() { # in the Dock while it is open, and an ordinary window. Takes the keyboard only if nobody is using the Mac
+check_studio() { # in the Dock while it is open, and an ordinary window
   run --test-studio; wait $PID; result "studio: runs" $?
-  check "studio: in the Dock while it is open, and others may cover it" has 'studio: open dock=true window=true level=0 '
+  check "studio: in the Dock while it is open, and others may cover it" has 'studio: open dock=true window=true level=0$'
   check "studio: menus" eval 'has "menu File: Export Wallpaper ⌘E, Close ⌘W" && has "menu View: Look ⌘1, .*General ⌘6$" && has "menu Help: Solstice Help$"'
   check "studio: out of the Dock when it is closed" has 'studio: closed dock=false window=false'
-  if has 'someone is using the Mac'; then result "studio: found again" 0 "NOT TESTED, the Mac is in use"
-  else check "studio: found again, closed or minimised, with its own menus" eval 'has "studio: opened again dock=true window=true .*menubar=true hidden=false" && has "studio: back from the Dock dock=true window=true"'; fi
 }
 check_panel() { # the icon, the panel and the studio, used as a person does
   local -a a=("${(@0)$(flags)}"); local walk

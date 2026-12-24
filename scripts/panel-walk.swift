@@ -21,6 +21,8 @@ func find(_ name: String, in element: AXUIElement = app, depth: Int = 0) -> AXUI
 var missing = false
 func press(_ element: AXUIElement?) { if let element { AXUIElementPerformAction(element, kAXPressAction as CFString) } else { missing = true } }
 func clickIcon() { press(get(app, "AXExtrasMenuBar").flatMap { get($0 as! AXUIElement, kAXChildrenAttribute) as? [AXUIElement] }?.first) }
+/// What a click in the Dock, or on the app in Applications, does.
+func openAgain() { NSWorkspace.shared.open(NSRunningApplication(processIdentifier: pid)!.bundleURL!) }
 func pressEsc() { for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.postToPid(pid) } }
 
 /// Waits up to two seconds for the state, so a slow moment is no failure.
@@ -45,6 +47,12 @@ func step(_ what: String, _ wanted: String, _ action: () -> Void) {
 step("a click on the icon opens the panel", "no Dock, other menus, panel") { clickIcon() }
 step("Open Studio… closes it and opens an ordinary window with a Dock icon", "Dock, own menus, studio on layer 0") { press(find("Open Studio…")) }
 step("closing the studio takes the Dock icon away", "no Dock, other menus") { press(find("AXCloseButton")) }
+step("opening the app again opens the studio, with its own menus", "Dock, own menus, studio on layer 0") { openAgain() }
+step("closed", "no Dock, other menus") { press(find("AXCloseButton")) }
+step("and once more", "Dock, own menus, studio on layer 0") { openAgain() }  // it used to depend on the moment
+step("minimised, it stays in the Dock", "Dock, own menus") { press(find("AXMinimizeButton")) }
+step("opening the app again brings it back", "Dock, own menus, studio on layer 0") { openAgain() }
+step("and closing it ends that too", "no Dock, other menus") { press(find("AXCloseButton")) }
 step("the next click on the icon opens the panel again", "no Dock, other menus, panel") { clickIcon() }
 step("Esc closes the panel", "no Dock, other menus") { pressEsc() }
 step("the click after Esc opens it", "no Dock, other menus, panel") { clickIcon() }

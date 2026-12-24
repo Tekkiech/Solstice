@@ -23,17 +23,21 @@ final class StudioWindow: NSObject, NSWindowDelegate {
         if NSApp.activationPolicy() == .regular || !NSRunningApplication.current.isActive { return comeForward() }
         // macOS hands the menu bar to an app that becomes active. This one is already, because someone opened it again from
         // Applications, and would be left with the menus of the app before. So it steps back first, for 60 ms as a rule.
-        NotificationCenter.default.addObserver(self, selector: #selector(comeForward), name: NSApplication.didResignActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(hasSteppedBack), name: NSApplication.didResignActiveNotification, object: nil)
         perform(#selector(comeForward), with: nil, afterDelay: 0.5)
         NSApp.hide(nil)
     }
+
+    /// While this notification is on its way the app is not done with stepping back, and coming forward mostly fails. So it waits
+    /// for the next turn of the run loop.
+    @objc private func hasSteppedBack() { perform(#selector(comeForward), with: nil, afterDelay: 0) }
 
     @objc private func comeForward() {
         NotificationCenter.default.removeObserver(self, name: NSApplication.didResignActiveNotification, object: nil)
         NSObject.cancelPreviousPerformRequests(withTarget: self)
         NSApp.setActivationPolicy(.regular)
         if isTest { window?.alphaValue = 0; window?.ignoresMouseEvents = true }
-        if !isTest || Snapshots.nobodyIsHere { NSApp.activate(ignoringOtherApps: true) }
+        if !isTest { NSApp.activate(ignoringOtherApps: true) }
         if window?.isMiniaturized == true { window?.deminiaturize(nil) }
         window?.makeKeyAndOrderFront(nil)
     }
@@ -44,14 +48,13 @@ final class StudioWindow: NSObject, NSWindowDelegate {
 
     private var isTest = false
 
-    /// Opens and closes the window, unseen, and logs what becomes of the app. Takes the keyboard only if nobody is using the Mac.
+    /// Opens and closes the window, unseen and without taking the keyboard, and logs what becomes of the app.
+    /// `scripts/panel-walk.swift` does the rest from outside, because only macOS can open an app again.
     func test(_ controller: AppController) async {
         isTest = true
         func note(_ when: String) async {
             try? await Task.sleep(for: .milliseconds(400))
-            let menuBar = NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == getpid()
-            Log.write("studio: \(when) dock=\(NSApp.activationPolicy() == .regular) window=\(window?.isVisible ?? false) level=\(window?.level.rawValue ?? 0)"
-                + " active=\(NSApp.isActive) menubar=\(menuBar) hidden=\(NSApp.isHidden)")
+            Log.write("studio: \(when) dock=\(NSApp.activationPolicy() == .regular) window=\(window?.isVisible ?? false) level=\(window?.level.rawValue ?? 0)")
         }
         await note("not yet open")
         show(controller)
@@ -62,20 +65,6 @@ final class StudioWindow: NSObject, NSWindowDelegate {
         }
         window?.performClose(nil)
         await note("closed")
-        if Snapshots.nobodyIsHere {
-            NSApp.activate(ignoringOtherApps: true)  // as macOS does before it passes on the click
-            try? await Task.sleep(for: .milliseconds(300))
-            _ = NSApp.delegate?.applicationShouldHandleReopen?(NSApp, hasVisibleWindows: false)
-            await note("opened again")
-            window?.miniaturize(nil)
-            await note("minimised")
-            _ = NSApp.delegate?.applicationShouldHandleReopen?(NSApp, hasVisibleWindows: false)
-            await note("back from the Dock")
-            window?.performClose(nil)
-            await note("closed again")
-        } else {
-            Log.write("studio: someone is using the Mac, so the menu bar was not tested")
-        }
     }
 
     static func fill(_ window: NSWindow, with root: some View) {

@@ -108,12 +108,14 @@ the folder another way.
   ```sh
   tccutil reset SystemPolicyDesktopFolder tech.tekkiech.horizonglass.dev
   ```
+- [ ] Open it with this command. macOS asks at once whether HorizonGlass dev may use the Desktop folder, because
+  the app looks there for leftovers of an interrupted export. Click **Don't Allow**.
   ```sh
   open build/DerivedData/Build/Products/Debug/HorizonGlass.app
   ```
-- [ ] Export a wallpaper. macOS asks whether HorizonGlass dev may use the Desktop folder, at launch or now. Click
-  **Don't Allow**. The app says that macOS does not let it save there, with a button **Open Privacy
-  Settings**. Nothing appears on the Desktop.
+  If you clicked **Allow**, quit the app and start this section again.
+- [ ] Export a wallpaper. The app says that macOS does not let it save there, with a button **Open Privacy
+  Settings**. Nothing new appears on the Desktop.
 - [ ] Click that button. Under **Files & Folders**, switch on Desktop Folder for HorizonGlass dev. If macOS wants to
   reopen the app for that, let it. Export again. The folder appears on the Desktop.
 - [ ] To undo, quit the app and run:

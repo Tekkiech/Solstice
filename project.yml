@@ -14,7 +14,7 @@ settings:
     MACOSX_DEPLOYMENT_TARGET: "14.4"
     # Every Swift target sees the C module that carries the shaders and their uniforms.
     SWIFT_INCLUDE_PATHS: $(SRCROOT)/Sources/ShaderSource/include
-    MARKETING_VERSION: "0.1.1"        # the only place the version lives
+    MARKETING_VERSION: "0.1.2"        # the only place the version lives
     CURRENT_PROJECT_VERSION: "1"      # release builds use the commit count
     SOL_ID: tech.tekkiech.solstice
     SOL_NAME: Solstice

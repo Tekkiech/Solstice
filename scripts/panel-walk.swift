@@ -24,8 +24,19 @@ func clickIcon() { press(get(app, "AXExtrasMenuBar").flatMap { get($0 as! AXUIEl
 /// What a click in the Dock, or on the app in Applications, does.
 func openAgain() {
     if CommandLine.arguments.count > 2 {
-        NSWorkspace.shared.open(URL(fileURLWithPath: CommandLine.arguments[2]))
-        RunLoop.current.run(until: Date() + 0.6)
+        let other = URL(fileURLWithPath: CommandLine.arguments[2]), end = Date() + 5
+        var since: Date?
+        NSWorkspace.shared.open(other)
+        // An app that is still starting takes the front once it is ready, whoever has it by then. So it has to be ready first.
+        // macOS calls it launched long before that. Its window comes at the end.
+        repeat {
+            RunLoop.current.run(until: Date() + 0.05)
+            let front = NSWorkspace.shared.frontmostApplication
+            let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
+            let ready = front?.bundleURL?.resolvingSymlinksInPath() == other.resolvingSymlinksInPath()
+                && windows.contains { $0[kCGWindowOwnerPID as String] as? pid_t == front?.processIdentifier }
+            since = ready ? since ?? Date() : nil
+        } while Date().timeIntervalSince(since ?? .distantFuture) < 0.5 && Date() < end
     }
     NSWorkspace.shared.open(NSRunningApplication(processIdentifier: pid)!.bundleURL!)
 }

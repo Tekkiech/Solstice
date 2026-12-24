@@ -117,6 +117,10 @@ embedded file in its dependency output, so editing a shader rebuilds it.
   and that one may take the front back when it is awake: 17 ms later with one app, never in time with a slow one
   (`scripts/slow-app.swift`, 0 of 8 openings right, with the Dock 12 of 12). After the last window closes, macOS
   gives the keyboard back by itself.
+- **An app that is still starting takes the front once it is ready**, whoever has it by then. macOS calls it launched (`isFinishedLaunching`) well before
+  that, so a test that puts another app in front has to wait for that app's window.
+- **Whether someone is using the Mac cannot be read from the event counters alone.** `CGEventSource` missed trackpad clicks and swipes that `WindowServer` logged
+  (`deferredActivation`, `DoDeferredOrdering`). A click elsewhere brings that app forward, and a full-screen app adds a slide between desktops.
 - **`NSApp.isActive` is true while only the panel of a `MenuBarExtra` is open.** `NSRunningApplication.current.isActive` is
   not, and that is what macOS goes by.
 - **The panel of a `MenuBarExtra` has to be closed with `dismiss`.** After `NSWindow.close` SwiftUI takes it for open, and the

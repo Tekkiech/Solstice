@@ -4,7 +4,8 @@ import ScreenSaver
 
 // Stands in for legacyScreenSaver, macOS's sandboxed process for screen savers, and films how one starts. macOS puts
 // the view into a window and says only half a second later that it may begin. Prints what was in the window and
-// from when on: G its own green, K black, W the wallpaper. For scripts/gate.zsh; not shipped.
+// from when on: G its own green, K black, W the wallpaper. Then the memory over several runs, unless the second
+// argument is "film". For scripts/gate.zsh; not shipped.
 final class Film: NSObject, SCStreamOutput, @unchecked Sendable {
     var seen: [(Double, Character)] = []
     func stream(_ stream: SCStream, didOutputSampleBuffer b: CMSampleBuffer, of type: SCStreamOutputType) {
@@ -46,6 +47,7 @@ func footprint() -> Double {
     var line = "", last: Character = " "
     for (t, k) in film.seen where k != last { line += String(format: "%@ from %+.0f ms   ", String(k), (t - made) * 1000); last = k }
     print(line, "(\(film.seen.count) pictures)")
+    if CommandLine.arguments.contains("film") { exit(0) }
 
     // macOS keeps the view of every run. More runs must not need more memory.
     var kept = [early, view]

@@ -68,13 +68,13 @@ final class DragTest {
     }
 
     private func tabs() async {
-        let size = NSSize(width: 408, height: 52)
+        let size = NSSize(width: 8 + 80 * CGFloat(StudioPage.allCases.count), height: 52)
         let box = Box()
         await show(TabHost(box: box), size)
         func x(_ page: Int) -> CGFloat { 4 + 80 * (CGFloat(page) + 0.5) }
-        await drag([CGPoint(x: x(3), y: 26)])
+        await drag([CGPoint(x: x(4), y: 26)])
         expect("tabs click", box.page, .presets)
-        await drag([CGPoint(x: x(3), y: 26), CGPoint(x: x(2), y: 26), CGPoint(x: x(1), y: 26), CGPoint(x: x(1), y: 26)])
+        await drag([CGPoint(x: x(4), y: 26), CGPoint(x: x(2), y: 26), CGPoint(x: x(1), y: 26), CGPoint(x: x(1), y: 26)])
         expect("tabs drag", box.page, .light)
     }
 

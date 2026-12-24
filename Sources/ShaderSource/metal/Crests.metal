@@ -1,8 +1,5 @@
 #line 2 "Crests.metal"
 // Glass Crests: clear waves in front of a soft field of colour. Each one bends what lies behind it.
-//
-// A sample passes every crest, and three times where the colours part. The outlines, the tints and the drifts
-// of colour behind the glass are the same for all samples, so they are worked out once per picture and looked up.
 
 static float crestHeight(float x, float i, constant HGScene &s) {
     uint seed = s.seed * 23u + 11u;
@@ -26,18 +23,8 @@ static Edge crestEdge(float x, float i, constant HGScene &s) {
     return e;
 }
 
-// MARK: Tables
-
-// In this order: two entries per colour (a tint for each crest, the glass, its reflection of the sky), the
-// outlines, the drifts.
-constant uint GLASS = HG_LAYERS, SKY = HG_LAYERS + 1;
-constant uint EDGES = 2 * (HG_LAYERS + 2), DRIFTS = EDGES + HG_LAYERS * HG_EDGE;
-
-/// Width and height the outlines and drifts cover.
-static float2 covered(constant HGScene &s) { return float2(aspect(s), 1) + 2 * HG_MARGIN; }
-
 kernel void hg_crests_tables(constant HGScene &s [[buffer(0)]], device float2 *table [[buffer(3)]], uint at [[thread_position_in_grid]]) {
-    if (at < EDGES) {
+    if (at < OUTLINES) {
         uint i = at / 2;
         float3 c;
         if (i == GLASS) {
@@ -51,9 +38,9 @@ kernel void hg_crests_tables(constant HGScene &s [[buffer(0)]], device float2 *t
         }
         table[at] = at % 2 == 0 ? c.xy : float2(c.z, 0);
     } else if (at < DRIFTS) {
-        uint i = (at - EDGES) / HG_EDGE, j = (at - EDGES) % HG_EDGE;
-        if (i >= s.layers) return;
-        Edge e = crestEdge(float(j) / (HG_EDGE - 1) * covered(s).x - HG_MARGIN, float(i), s);
+        Point o = outlinePoint(at, HG_EDGE, s);
+        if (o.layer >= s.layers) return;
+        Edge e = crestEdge(o.x, float(o.layer), s);
         table[at] = float2(e.y, e.slope);
     } else {
         uint2 c = uint2((at - DRIFTS) % HG_FIELD_W, (at - DRIFTS) / HG_FIELD_W);
@@ -65,13 +52,6 @@ kernel void hg_crests_tables(constant HGScene &s [[buffer(0)]], device float2 *t
 }
 
 static float3 colourAt(uint i, Table table) { return float3(table[2 * i], table[2 * i + 1].x); }
-
-static Edge crestAt(float x, int i, constant HGScene &s, Table table) {
-    float at = saturate((x + HG_MARGIN) / covered(s).x) * (HG_EDGE - 1);
-    uint j = min(uint(at), uint(HG_EDGE - 2)), k = EDGES + uint(i) * HG_EDGE + j;
-    float2 e = mix(table[k], table[k + 1], at - float(j));
-    return Edge{e.x, e.y};
-}
 
 static float2 driftsAt(float2 p, constant HGScene &s, Table table) {
     float2 at = saturate((p + HG_MARGIN) / covered(s)) * float2(HG_FIELD_W - 1, HG_FIELD_H - 1);
@@ -106,7 +86,7 @@ struct Crests {
     /// answer is false: there the colours part.
     static bool pass(thread View &v, int i, float bend, float pixel, thread const Lamp &lamp, constant HGScene &s, Table table) {
         float t = s.layers > 1 ? float(i) / float(s.layers - 1) : 0.5;
-        Edge e = crestAt(v.p.x, i, s, table);
+        Edge e = edgeAt(v.p.x, i, s, table);
         float along = 1 / sqrt(1 + e.slope * e.slope);
         float d = (e.y - v.p.y) * along;
         float round = mix(0.030, 0.150, s.softness) * mix(0.8, 1.35, t);
@@ -182,10 +162,11 @@ struct Crests {
         if (s.night > 0) {
             // Stars only where no glass covers the sky.
             float top = -1;
-            for (int j = 0; j < int(s.layers); j++) top = max(top, crestAt(p.x, j, s, table).y);
+            for (int j = 0; j < int(s.layers); j++) top = max(top, edgeAt(p.x, j, s, table).y);
             if (p.y > top) {
-                light += s.night * stars(p, pixel, s) * linear(s.accent.xyz) * 1.6;
-                sharp = true;
+                float star = s.night * stars(p, pixel, s);
+                light += star * linear(s.accent.xyz) * 1.6;
+                sharp = sharp || star > 0.004;
             }
         }
         return light;

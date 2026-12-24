@@ -22,8 +22,8 @@ static float rimDistance(float2 p, float k, constant HGScene &s, thread float2 &
 }
 
 struct Depth {
-    static constant bool knowsSharp = false;
-    static float3 shade(float2 p, float pixel, constant HGScene &s, Table, thread bool &) {
+    static constant bool knowsSharp = true;
+    static float3 shade(float2 p, float pixel, constant HGScene &s, Table, thread bool &sharp) {
         int n = int(s.layers);
         float3 light = 0;
         float through = 1;   // how much of what lies behind still shows
@@ -35,6 +35,7 @@ struct Depth {
             // Nearer frames are further out of focus.
             float blur = pixel + mix(0.0, 0.060, s.softness * s.softness) * (1 - 0.72 * z);
             float cover = smoothstep(-blur, blur, d);
+            sharp = sharp || (blur < 4 * pixel && abs(d) < blur + pixel);
             if (cover > 0) {
                 float3 c = body(1 - z, s);
                 float height = saturate(p.y);

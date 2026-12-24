@@ -14,7 +14,9 @@ final class LaunchTests: XCTestCase {
 
     func testOptions() {
         let options = LaunchOptions(["--support-dir", "/tmp/a b", "--export-kind", "appearance", "--export-size", "6k", "--frames", "12",
-                                     "--latitude", "-33", "--no-updates", "--export", "--export-name", "Test", "--test-fail-frame", "3"])
+                                     "--latitude", "-33", "--no-updates", "--export", "--export-name", "Test", "--test-fail-frame", "3", "--saver-dir", "/tmp/s", "--test-use-saver"])
+        XCTAssertEqual(options.saverFolder?.path, "/tmp/s")
+        XCTAssertTrue(options.testUseSaver && !options.testRemoveSaver)
         XCTAssertEqual(options.supportFolder?.path, "/tmp/a b")
         XCTAssertEqual(options.kind, .appearance)
         XCTAssertEqual(options.size, .sixK)

@@ -16,6 +16,7 @@ cd "$(dirname "$0")/.."
 PRODUCTS=$PWD/build/DerivedData/Build/Products/Debug
 APP=$PRODUCTS/HorizonGlass.app
 BIN=$APP/Contents/MacOS/HorizonGlass
+SAVER=$APP/Contents/PlugIns/HorizonGlass.saver
 TOOL=$PRODUCTS/hgtool
 VERSION=$(sed -nE 's/^ *MARKETING_VERSION: *"?([0-9.]+)"?.*/\1/p' project.yml | head -1)
 KEEP=0; [[ ${1:-} == --keep ]] && KEEP=1
@@ -24,8 +25,9 @@ SUITE=HorizonGlassGate-$RUN
 T=$(mktemp -d); mkdir $T/results; : > $T/pids
 BEGAN=$EPOCHREALTIME
 
-[[ -x $BIN && -x $TOOL ]] || { echo "No Debug build. Run: xcodegen && xcodebuild -scheme HorizonGlass -configuration Debug -derivedDataPath build/DerivedData build"; exit 2; }
-NEWER=$(find Sources Resources Tools project.yml xcconfig -newer $BIN -type f ! -name Info.plist ! -path 'Sources/Saver/*' ! -path 'Tools/saverhost/*' | head -1)
+[[ -x $BIN && -x $TOOL ]] || { echo "No Debug build. Run: xcodegen && xcodebuild -scheme HorizonGlass -configuration Debug -derivedDataPath build/DerivedData -destination generic/platform=macOS build"; exit 2; }
+NEWER=$(find Sources Resources Tools project.yml xcconfig -newer $BIN -type f ! -name Info.plist ! -path 'Sources/Saver/*' ! -path 'Resources/Saver/*' ! -path 'Tools/saverhost/*' | head -1)
+[[ -z $NEWER ]] && NEWER=$(find Sources/Saver Resources/Saver -newer $SAVER/Contents/MacOS/HorizonGlass -type f ! -name Info.plist | head -1)
 [[ -n $NEWER ]] && { echo "The build is older than $NEWER. Build first."; exit 2; }
 
 cleanup() {
@@ -192,30 +194,56 @@ check_drags() {
   has 'drags done passed=[0-9]+ failed=0'; result "drags: every control follows its own axis" $? "$(value 'passed=([0-9]+)') checks"
   grep 'drag FAILED' $LOG | cut -c26- >> $T/results/$ME
 }
-check_handover() { # from the screen saver to the desktop, played behind the wallpaper
-  print 'family=crests' > $T/$ME/support/HorizonGlass.conf  # the only family that is fast enough to move so far
-  run --test-handover $T/handover; wait $PID; result "handover: runs" $?
-  has 'handover: first picture after [0-9]{1,2} ms'; result "handover: first picture at once" $? "$(value 'first picture after ([0-9]+)') ms"
-  has 'handover: at rest pictures=[0-9]{3}'; result "handover: moves, then comes to rest" $? "$(value 'at rest pictures=([0-9]+)') pictures"
-  has 'handover: started again, first window visible=false'; result "handover: makes way for a new run" $?
-  has 'handover: test over windows=0 visible=false'; result "handover: leaves no window" $?
-  [[ -s $T/handover/handover-rest.png ]] && ! cmp -s $T/handover/handover-start.png $T/handover/handover-rest.png; result "handover: start and rest differ" $?
+handover() { # from the screen saver to the desktop, played behind the wallpaper
+  print "family=$1" > $T/$ME/support/HorizonGlass.conf
+  run --test-handover $T/handover-$1; wait $PID; result "handover, $1: runs" $?
+  has 'handover: first picture after [0-9]{1,2} ms'; result "handover, $1: first picture at once" $? "$(value 'first picture after ([0-9]+)') ms"
+  has 'handover: at rest pictures=[0-9]{3}'; result "handover, $1: moves, then comes to rest" $? "$(value 'at rest pictures=([0-9]+)') pictures"
+  has 'handover: started again, first window visible=false'; result "handover, $1: makes way for a new run" $?
+  has 'handover: test over windows=0 visible=false'; result "handover, $1: leaves no window" $?
+  [[ -s $T/handover-$1/handover-rest.png ]] && ! cmp -s $T/handover-$1/handover-{start,rest}.png; result "handover, $1: start and rest differ" $?
 }
-check_saver() { # how the screen saver starts, filmed in a sandbox like macOS's
-  local products=${BIN:h:h:h:h} saver=$T/$ME/HorizonGlass.saver film first one six
+check_handover_fast() { handover crests; }
+check_handover_slow() { handover horizon; }
+saver_copy() { # saver_copy <family>: a screen saver that shows this family, and its path
+  local folder=$T/$ME/$1; local copy="$folder/HorizonGlass dev.saver"  # the name it gets when it is installed
+  mkdir -p $folder && ditto $SAVER "$copy" && print "family=$1\nlatitude=45" > "$folder/Screen Saver.conf"
+  /usr/libexec/PlistBuddy -c "Set :HGSupportFolder $folder" "$copy/Contents/Info.plist" && codesign --force --sign - "$copy" 2>/dev/null && print -r -- "$copy"
+}
+check_saver() { # how the screen saver starts and what it leaves behind, in a sandbox like macOS's
+  local host=${BIN:h:h:h:h}/SaverHost.app/Contents/MacOS/SaverHost family film first one six
   local -a said
-  ditto $products/HorizonGlass.saver $saver && mkdir -p $saver/Contents/Resources && print 'family=crests' > $saver/Contents/Resources/Look.conf
-  codesign --force --sign - $saver 2>/dev/null; result "saver: test copy" $?
-  said=("${(@f)$($products/SaverHost.app/Contents/MacOS/SaverHost $saver 2>/dev/null)}"); film=$said[1]
-  [[ $film == G*W* && $film != *K* ]]; result "saver: starts with the wallpaper, not with black" $? "$film"
-  first=${${film#*W from +}%% ms*}; [[ $first == <-> ]] && (( first < 200 )); result "saver: shows it at once" $? "$first ms"
+  [[ $(lipo -archs $SAVER/Contents/MacOS/HorizonGlass) == "arm64 arm64e" ]]; result "saver: built for macOS's screen saver process too" $?
+  for family in horizon ridges depth; do ( print "$family $($host "$(saver_copy $family)" film 2>/dev/null | head -1)" > $T/$ME/$family.film ) & done; wait
+  # Side by side they are slow to start, so the camera may miss the empty window.
+  for family in horizon ridges depth; do film=$(<$T/$ME/$family.film); [[ $film == *W* && $film != *K* ]]; result "saver, $family: starts with the wallpaper, not with black" $? "${film#* }"; done
+  said=("${(@f)$($host "$(saver_copy crests)" 2>/dev/null)}"); film=$said[1]
+  [[ $film == G*W* && $film != *K* ]]; result "saver, crests: starts with the wallpaper, not with black" $? "$film"
+  first=${${film#*W from +}%% ms*}; [[ $first == <-> ]] && (( first < 200 )); result "saver, crests: shows it at once" $? "$first ms"
   one=${${said[2]#memory }%% MB*} six=${${said[2]#*run, }%% MB*}; [[ $one == <-> && $six == <-> ]] && (( six < one + 20 )); result "saver: old views give back their memory" $? "$one MB after one run, $six MB after six"
   rm -rf ~/Library/Containers/tech.tekkiech.horizonglass.saverhost
+}
+check_installer() { # "Use as Screen Saver" and "Remove", into a folder of its own
+  local folder=$T/$ME/savers copy before
+  copy="$folder/HorizonGlass dev.saver"
+  run --saver-dir $folder; wait_log 'gpu .* ready=' 10; stop
+  [[ ! -e $folder ]]; result "installer: does nothing unasked" $?
+  run --saver-dir $folder --test-use-saver; check "installer: installs" wait_log 'saver: installed family=horizon' 10; stop
+  diff -rq $SAVER "$copy" >/dev/null && codesign --verify --strict "$copy" 2>/dev/null; result "installer: complete and with a valid signature" $?
+  grep -q '^family=horizon' "$T/$ME/support/Screen Saver.conf"; result "installer: told it what to show" $?
+  before=$(stat -f %m "$copy"); print 'family=crests' > $T/$ME/support/HorizonGlass.conf
+  run --saver-dir $folder --test-use-saver; check "installer: changes the look" wait_log 'saver: changed family=crests' 10; stop
+  grep -q '^family=crests' "$T/$ME/support/Screen Saver.conf" && [[ $(stat -f %m "$copy") == $before ]]; result "installer: without copying anything again" $?
+  print old > "$copy/Contents/Resources/old"
+  run --saver-dir $folder; check "installer: a new version of the app updates it" wait_log 'saver: updated' 10; stop
+  diff -rq $SAVER "$copy" >/dev/null; result "installer: completely" $?
+  run --saver-dir $folder --test-remove-saver; check "installer: removes it" wait_log 'saver: removed' 10; stop
+  [[ -z $(ls -A $folder) && ! -e "$T/$ME/support/Screen Saver.conf" ]]; result "installer: leaves nothing behind" $?
 }
 check_snapshots() {
   local file blank=() colours
   run --snapshots $T/pictures --hour 17.6; wait $PID; result "snapshots: runs" $?
-  has 'snapshots done captured=25 drawn=0'; result "snapshots: every state captured, glass included" $? "$(value 'captured=([0-9]+)') pictures"
+  has 'snapshots done captured=31 drawn=0'; result "snapshots: every state captured, glass included" $? "$(value 'captured=([0-9]+)') pictures"
   for file in $T/pictures/*.png; do
     sips -Z 48 -s format bmp $file --out $T/$ME/x.bmp >/dev/null 2>&1
     colours=$(xxd -p -c 4 $T/$ME/x.bmp | sort -u | wc -l)
@@ -231,8 +259,8 @@ wave live solar appearance
 wave memory24 cancel failure readonly refused
 wave memory8 sigterm crash full
 memory
-wave sleep cycles drags
-wave handover
+wave sleep cycles drags installer
+wave handover_fast handover_slow
 wave saver
 wave snapshots
 

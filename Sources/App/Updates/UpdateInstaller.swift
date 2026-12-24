@@ -81,11 +81,7 @@ enum UpdateInstaller {
             Log.write("update: signature check failed: \(status)")
             throw Failure("The download is not signed with the HorizonGlass release certificate.")
         }
-        // Unpacked files inherit the archive's quarantine flag. Ours has none, but make sure.
-        removexattr(app.path, "com.apple.quarantine", XATTR_NOFOLLOW)
-        for case let file as String in FileManager.default.enumerator(atPath: app.path) ?? .init() {
-            removexattr(app.appendingPathComponent(file).path, "com.apple.quarantine", XATTR_NOFOLLOW)
-        }
+        removeQuarantine(app)  // unpacked files inherit the archive's flag. Ours has none, but make sure
         return app
     }
 

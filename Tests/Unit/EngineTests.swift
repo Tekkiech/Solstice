@@ -90,10 +90,11 @@ final class MotionTests: XCTestCase {
         let short = Motion(began: 10, ended: 13)
         XCTAssertEqual(short.life(at: 13), Motion(began: 10).life(at: 13))
         for motion in [motion, short] {
-            var last = 0.0
+            var last = 0.0, flow = 0.0
             for now in stride(from: 10.0, through: 50, by: 1.0 / 60) {
                 XCTAssertLessThan(abs(motion.life(at: now) - last), 0.007, "at \(now)")
-                last = motion.life(at: now)
+                XCTAssertEqual((motion.flow(at: now) - flow) * 60, last, accuracy: 0.008, "water flows as fast as there is life in the picture")
+                (last, flow) = (motion.life(at: now), motion.flow(at: now))
             }
         }
     }
@@ -264,11 +265,13 @@ final class RendererTests: XCTestCase {
     /// The app takes over from the screen saver in the middle of the movement and ends at the still wallpaper.
     func testItComesToRestAtTheStill() throws {
         let size = PixelSize(320, 180), motion = Motion(began: 50, ended: 90)
-        var look = Look()
-        look.family = .crests
-        let live = try LiveRenderer(.crests), still = try livePixels(live, look, size)
-        XCTAssertNotEqual(try livePixels(live, look, size, motion, at: 90), still, "it is moving when it is told to stop")
-        XCTAssertEqual(try livePixels(live, look, size, motion, at: 90 + Motion.settling), still)
+        for family in [Family.ridges, .depth, .crests] {  // water does not flow back, so Horizon Light ends with a fade
+            var look = Look()
+            look.family = family
+            let live = try LiveRenderer(family), still = try livePixels(live, look, size)
+            XCTAssertNotEqual(try livePixels(live, look, size, motion, at: 90), still, "\(family) is moving when it is told to stop")
+            XCTAssertEqual(try livePixels(live, look, size, motion, at: 90 + Motion.settling), still, "\(family)")
+        }
     }
 
     func testCancelStopsBetweenTiles() throws {

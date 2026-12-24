@@ -20,7 +20,7 @@ public final class LiveRenderer {
             let shaders = try Shaders(device)
             picture = try shaders.kernel("hg_\(family.rawValue)_live")
             grain = try shaders.kernel("hg_grain")
-            tables = family == .crests ? try Tables(shaders) : nil
+            tables = try Tables(family, shaders)
         }
     }
     private static let kits = OSAllocatedUnfairLock<[Family: Kit]>(uncheckedState: [:])
@@ -33,6 +33,11 @@ public final class LiveRenderer {
     private var turn = 0
 
     public var device: MTLDevice { kit.device }
+
+    /// Pictures a second. Horizon Light costs the most, and nothing in it moves fast.
+    public static func rate(_ family: Family) -> Double {
+        family == .horizon || ProcessInfo.processInfo.isLowPowerModeEnabled ? 30 : 60
+    }
 
     public init(_ family: Family) throws {
         kit = try Self.kits.withLockUnchecked { kits in
@@ -139,14 +144,19 @@ struct Shaders {
     }
 }
 
-/// What Glass Crests works out once per picture (see Crests.metal).
+/// What a family works out once per picture (see Tables.metal). Depth Gradient has nothing of the kind.
 struct Tables {
     private let kernel: MTLComputePipelineState
+    private let count: Int
 
-    init(_ shaders: Shaders) throws { kernel = try shaders.kernel("hg_crests_tables") }
+    init?(_ family: Family, _ shaders: Shaders) throws {
+        guard family != .depth else { return nil }
+        kernel = try shaders.kernel("hg_\(family.rawValue)_tables")
+        count = Int(family == .ridges ? HG_TABLE_OUTLINES : HG_TABLE)
+    }
 
     func buffer() throws -> MTLBuffer {
-        let length = Int(HG_TABLE) * MemoryLayout<SIMD2<Float>>.stride
+        let length = count * MemoryLayout<SIMD2<Float>>.stride
         guard let buffer = kernel.device.makeBuffer(length: length, options: .storageModePrivate) else { throw RenderError.outOfMemory(length) }
         return buffer
     }
@@ -154,7 +164,7 @@ struct Tables {
     /// The scene and the buffer are already set.
     func fill(_ encoder: MTLComputeCommandEncoder) {
         encoder.setComputePipelineState(kernel)
-        encoder.dispatchThreads(MTLSize(width: Int(HG_TABLE), height: 1, depth: 1),
+        encoder.dispatchThreads(MTLSize(width: count, height: 1, depth: 1),
                                 threadsPerThreadgroup: MTLSize(width: kernel.maxTotalThreadsPerThreadgroup, height: 1, depth: 1))
     }
 }

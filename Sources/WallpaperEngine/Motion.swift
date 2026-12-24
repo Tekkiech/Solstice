@@ -22,11 +22,26 @@ public struct Motion: Equatable, Sendable {
         return woken * (1 - Self.eased((now - ended) / Self.settling))
     }
 
+    /// How far things have flowed that move on and never return, water and clouds, in seconds at full speed. They gather
+    /// speed and come to rest with everything else.
+    public func flow(at now: Double) -> Double {
+        let woken = Self.easedSum((min(now, ended ?? now) - began) / Self.waking) * Self.waking
+        guard let ended, now > ended else { return woken }
+        let t = min((now - ended) / Self.settling, 1)
+        return woken + life(at: ended) * (t - Self.easedSum(t)) * Self.settling
+    }
+
     public func isAtRest(at now: Double) -> Bool { ended.map { now >= $0 + Self.settling } ?? false }
 
     /// From 0 to 1, starting and stopping without a jolt.
     private static func eased(_ t: Double) -> Double {
         let t = min(max(t, 0), 1)
         return t * t * t * (t * (t * 6 - 15) + 10)
+    }
+
+    /// The area under `eased` up to t.
+    private static func easedSum(_ t: Double) -> Double {
+        let u = min(max(t, 0), 1)
+        return u * u * u * u * (u * (u - 3) + 2.5) + max(t - 1, 0)
     }
 }

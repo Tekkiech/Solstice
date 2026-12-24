@@ -13,40 +13,57 @@ static float cloudCover(float2 p, constant HGScene &s) {
     return smoothstep(0.56 - edge * 0.5, 0.56 + edge, n) * band;
 }
 
-/// The sky with everything in it but the sun's disc.
-static float3 openSky(float2 p, float pixel, constant HGScene &s) {
+/// The sky with everything in it but the sun's disc. `sharp` is set where there is a star.
+static float3 openSky(float2 p, float pixel, constant HGScene &s, thread bool &sharp) {
     float3 sun = sunlight(p, s);
     float3 light = linear(backdrop(p.y, s)) + sun;
     if (s.night > 0) {
         float clear = smoothstep(0.04, 0.5, (p.y - s.horizon) / (1 - s.horizon));
-        light += s.night * clear * stars(p, pixel, s) * linear(s.accent.xyz) * 2.2;
+        float star = s.night * clear * stars(p, pixel, s);
+        light += star * linear(s.accent.xyz) * 2.2;
+        sharp = sharp || star > 0.004;
     }
     float near = exp(-length((p - s.sun) * float2(0.8, 1.6)) * 1.7);
     float3 lit = linear(mix(s.upper.xyz, s.glow.xyz, 0.18 + 0.62 * near)) + sun * 0.35;
     return mix(light, lit, cloudCover(p, s) * 0.62);
 }
 
-struct Land { float base; float top; float t; };
+/// A headland at one x: its waterline, its height, how steep its outline is there, and how near it is (0 far, 1 near).
+struct Land { float base; float top; float rise; float t; };
 
-/// Headland i of n, 0 the farthest. Each rises from one side of the picture and runs out to sea.
-/// False if height y is above anything it can reach at x, which saves working out its outline.
-static bool headland(float x, float y, uint i, constant HGScene &s, thread Land &land) {
-    float n = float(s.layers), a = aspect(s);
-    float t = s.layers > 1 ? float(i) / (n - 1) : 0.6;
+static float landNearness(uint i, constant HGScene &s) { return s.layers > 1 ? float(i) / (float(s.layers) - 1) : 0.6; }
+static float waterline(float t, constant HGScene &s) { return s.horizon - 0.115 * t * t; }
+
+/// Headland i, 0 the farthest. Each rises from one side of the picture and runs out to sea.
+static float landTop(float x, uint i, constant HGScene &s) {
+    float a = aspect(s), t = landNearness(i, s);
     uint seed = s.seed * 31u + i * 101u;
-    land.t = t;
-    land.base = s.horizon - 0.115 * t * t;
     // Most land gathers on one side, chosen by the seed, so the light keeps an open stretch of sea.
     bool right = (hash01(int2(3, 5), s.seed) < 0.5) != (hash01(int2(int(i), 9), s.seed) < 0.30);
     float fromEdge = right ? a - x : x;
     float reach = a * mix(0.98, 0.46, t) * pick(seed, 1, 0.72, 1.05);
     float slope = 1 - smoothstep(0.0, 1.0, saturate(fromEdge / reach));
     float height = s.relief * mix(0.20, 0.52, t) * pick(seed, 2, 0.75, 1.15) * slope;
-    if (y > land.base + height * 1.5) return false;
     float rough = min(fbm(float2(x * mix(2.6, 1.5, t) + float(i) * 17.3, float(i) * 3.7), 7, seed), 1.2);
-    land.top = land.base + height * (0.82 + 0.55 * rough) - 0.012;
-    return y < land.top;
+    return waterline(t, s) + height * (0.82 + 0.55 * rough) - 0.012;
 }
+
+kernel void hg_horizon_tables(constant HGScene &s [[buffer(0)]], device float2 *table [[buffer(3)]], uint at [[thread_position_in_grid]]) {
+    if (at < OUTLINES) return;
+    Point o = outlinePoint(at, HG_LAND, s);
+    if (o.layer < s.layers) table[at] = float2(landTop(o.x, o.layer, s), 0);
+}
+
+static Land landAt(float x, int i, constant HGScene &s, Table table) {
+    Land land;
+    land.t = landNearness(uint(i), s);
+    land.base = waterline(land.t, s);
+    land.top = outline(x, i, HG_LAND, s, table, land.rise).x;
+    return land;
+}
+
+/// Whether height y is within a pixel or two of the land's outline.
+static bool nearOutline(float y, Land land, float pixel) { return abs(y - land.top) < pixel * (1.5 + min(abs(land.rise), 6.0)); }
 
 /// Colour of a headland at height y above its own waterline.
 static float3 landColour(float2 p, Land land, constant HGScene &s) {
@@ -61,21 +78,27 @@ static float3 landColour(float2 p, Land land, constant HGScene &s) {
 }
 
 struct Horizon {
-    static constant bool knowsSharp = false;
-    static float3 shade(float2 p, float pixel, constant HGScene &s, Table, thread bool &) {
+    static constant bool knowsSharp = true;
+    static float3 shade(float2 p, float pixel, constant HGScene &s, Table table, thread bool &sharp) {
+        sharp = abs(p.y - s.horizon) < 1.5 * pixel;
         // Nearest first. Land stands on its own waterline, which is lower the nearer it is.
         for (int i = int(s.layers) - 1; i >= 0; i--) {
-            Land land;
-            if (headland(p.x, p.y, uint(i), s, land) && p.y >= land.base) return landColour(p, land, s);
+            Land land = landAt(p.x, i, s, table);
+            sharp = sharp || nearOutline(p.y, land, pixel) || (abs(p.y - land.base) < 1.5 * pixel && land.top > land.base);
+            if (p.y < land.top && p.y >= land.base) return landColour(p, land, s);
         }
         if (p.y >= s.horizon) {
-            float disc = smoothstep(1.12, 0.92, length(p - s.sun) / 0.030);
-            return openSky(p, pixel, s) + linear(s.glow.xyz) * disc * s.glowStrength * 2.4;
+            float across = length(p - s.sun) / 0.030;
+            float disc = smoothstep(1.12, 0.92, across);
+            sharp = sharp || abs(across - 1.02) < 0.15;
+            return openSky(p, pixel, s, sharp) + linear(s.glow.xyz) * disc * s.glowStrength * 2.4;
         }
 
         // Water.
         float below = s.horizon - p.y;
         float distance = 1 / (below + 0.028);
+        // Up to here a ripple is only a few pixels high.
+        sharp = sharp || distance * distance * pixel > 0.008;
         // Ripples get finer with distance until a pixel cannot show them.
         float fine = 1 / (1 + pow(distance * distance * pixel * 5.0, 2.0));
         float2 q = float2(p.x * distance * 0.34, distance * 1.15 + s.drift * 0.10);
@@ -84,15 +107,16 @@ struct Horizon {
 
         float2 mirrored = float2(p.x + 0.030 * swell, s.horizon + below * (1.05 + 0.25 * swell) + 0.012 * chop);
         mirrored.y = max(mirrored.y, s.horizon + 0.0005);
-        float3 light = openSky(mirrored, 0.004, s);
+        bool star = false;  // blurred by the water
+        float3 light = openSky(mirrored, 0.004, s, star);
         float sunlit = 1;
         for (int i = int(s.layers) - 1; i >= 0; i--) {
-            float t = s.layers > 1 ? float(i) / (float(s.layers) - 1) : 0.6;
-            float base = s.horizon - 0.115 * t * t;
+            float base = waterline(landNearness(uint(i), s), s);
             if (p.y >= base) continue;
-            Land land;
             float2 r = float2(mirrored.x, base + (base - p.y) * 1.05 + 0.014 * chop + 0.02 * swell * below);
-            if (headland(r.x, r.y, uint(i), s, land)) {
+            Land land = landAt(r.x, i, s, table);
+            sharp = sharp || nearOutline(r.y, land, 2 * pixel);
+            if (r.y < land.top) {
                 float fade = exp(-(base - p.y) * 5.5);
                 light = mix(light, landColour(r, land, s), 0.80 * fade + 0.10);
                 sunlit = 1 - 0.9 * fade;  // the land stands between this water and the sun

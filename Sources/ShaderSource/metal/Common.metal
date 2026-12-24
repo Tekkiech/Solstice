@@ -92,9 +92,6 @@ static float sway(float i, constant HGScene &s) {
     return s.life * (0.62 * sin(s.sway.x + i) + 0.38 * sin(s.sway.y + 1.7 * i));
 }
 
-/// Values worked out once per picture. Only Glass Crests uses them.
-typedef device const float2 *Table;
-
 // MARK: Sky
 
 /// The backdrop without the sun, Oklab.

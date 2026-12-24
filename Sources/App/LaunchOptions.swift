@@ -22,6 +22,9 @@ struct LaunchOptions: Sendable {
     /// Time shown in the preview.
     var hour: Double?
 
+    /// Where the screen saver is installed, instead of ~/Library/Screen Savers.
+    var saverFolder: URL?
+
     // Things to do.
     var export = false
     var exportName: String?
@@ -32,6 +35,8 @@ struct LaunchOptions: Sendable {
     var testDrags = false
     /// Play the takeover from the screen saver behind the wallpaper, save pictures of it here, then quit.
     var testHandover: URL?
+    /// Click "Use as Screen Saver" or "Remove". Only with a folder of their own.
+    var testUseSaver = false, testRemoveSaver = false
 
     // Faults and fakes.
     var failFrame: Int?
@@ -59,6 +64,7 @@ struct LaunchOptions: Sendable {
             case "--support-dir": supportFolder = folder(value())
             case "--log-dir": logFolder = folder(value())
             case "--output-dir": outputFolder = folder(value())
+            case "--saver-dir": saverFolder = folder(value())
             case "--defaults-suite": defaultsSuite = value()
             case "--run-id": runID = value() ?? runID
             case "--export-kind": kind = value().flatMap(DynamicKind.init)
@@ -74,6 +80,8 @@ struct LaunchOptions: Sendable {
             case "--snapshots": snapshots = folder(value())
             case "--test-drags": testDrags = true
             case "--test-handover": testHandover = folder(value())
+            case "--test-use-saver": testUseSaver = true
+            case "--test-remove-saver": testRemoveSaver = true
             case "--test-fail-frame": failFrame = whole()
             case "--test-cancel-after": cancelAfter = number()
             case "--test-sleep-after": sleepAfter = number()

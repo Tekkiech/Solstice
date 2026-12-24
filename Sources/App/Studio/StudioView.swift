@@ -26,6 +26,7 @@ struct StudioView: View {
                         switch page {
                         case .look: LookPage(controller: controller)
                         case .light: LightPage(controller: controller)
+                        case .motion: MotionPage(controller: controller)
                         case .export: ExportPage(controller: controller)
                         case .presets: PresetsPage(controller: controller)
                         case .general: GeneralPage(controller: controller)

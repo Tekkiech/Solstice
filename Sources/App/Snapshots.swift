@@ -40,20 +40,28 @@ enum Snapshots {
             }),
             ("refused", { $0.exportFailure = AppController.problem(PackError.notAllowed(folder: "~/Desktop")) }),
         ]
-        for (appearance, look) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
+        for (appearance, mode) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
             for (state, prepare) in states {
                 reset(controller)
                 prepare(controller)
-                await draw(PanelView(controller: controller), "panel-\(state)-\(look)", appearance, folder)
+                await draw(PanelView(controller: controller), "panel-\(state)-\(mode)", appearance, folder)
             }
             reset(controller)
             for page in StudioPage.allCases {
                 if page == .export { controller.lastExport = sample }
-                await draw(StudioView(controller: controller, page: page), "studio-\(page.rawValue)-\(look)", appearance, folder, studio: true)
+                await draw(StudioView(controller: controller, page: page), "studio-\(page.rawValue)-\(mode)", appearance, folder, studio: true)
             }
+            for (state, seed) in [("same", controller.look.seed), ("other", 21)] {
+                var look = controller.look
+                look.seed = seed
+                if state == "other" { look.family = .ridges }
+                controller.saver = SaverSettings(look: look, latitude: 45)
+                await draw(StudioView(controller: controller, page: .motion), "studio-motion-\(state)-\(mode)", appearance, folder, studio: true)
+            }
+            controller.saver = nil
             controller.preferences.kind = .appearance
             states[3].1(controller)
-            await draw(StudioView(controller: controller, page: .light), "studio-trouble-\(look)", appearance, folder, studio: true)
+            await draw(StudioView(controller: controller, page: .light), "studio-trouble-\(mode)", appearance, folder, studio: true)
             controller.preferences.kind = .solar
         }
         reset(controller)

@@ -50,15 +50,18 @@ typedef struct {
     hg_float life;         // how much of the swings shows: 0 in a still
 } HGScene;
 
-// What Glass Crests works out once per picture and then only looks up (see Crests.metal). The tables reach
-// beyond the picture because glass bends the view past its edge.
+// What a family works out once per picture and then only looks up (see Tables.metal).
 #define HG_LAYERS 12       // the most a look can have
-#define HG_EDGE 4096       // points along one crest
+#define HG_EDGE 4096       // points along one outline
+#define HG_LAND 20480      // and along a headland, which is rough
 #define HG_FIELD_W 512     // points in the colours behind the glass
 #define HG_FIELD_H 384
 #define HG_MARGIN 0.6f     // picture heights
-/// Pairs of numbers in all tables together.
-enum { HG_TABLE = 2 * (HG_LAYERS + 2) + HG_LAYERS * HG_EDGE + HG_FIELD_W * HG_FIELD_H };
+/// Pairs of numbers in all tables together, and without the colours behind the glass.
+enum {
+    HG_TABLE = 2 * (HG_LAYERS + 2) + HG_LAYERS * HG_EDGE + HG_FIELD_W * HG_FIELD_H,
+    HG_TABLE_OUTLINES = 2 * (HG_LAYERS + 2) + HG_LAYERS * HG_EDGE,
+};
 
 /// The part of the picture one dispatch draws.
 typedef struct {

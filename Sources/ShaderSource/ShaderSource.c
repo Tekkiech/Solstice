@@ -9,6 +9,8 @@ static const char source[] = {
     , '\n',
 #embed "metal/Common.metal"
     , '\n',
+#embed "metal/Tables.metal"
+    , '\n',
 #embed "metal/Horizon.metal"
     , '\n',
 #embed "metal/Ridges.metal"

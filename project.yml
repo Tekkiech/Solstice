@@ -14,6 +14,16 @@ settings:
     MACOSX_DEPLOYMENT_TARGET: "14.4"
     # Every Swift target sees the C module that carries the shaders and their uniforms.
     SWIFT_INCLUDE_PATHS: $(SRCROOT)/Sources/ShaderSource/include
+    MARKETING_VERSION: "0.1.0"        # the only place the version lives
+    CURRENT_PROJECT_VERSION: "1"      # release builds use the commit count
+    HG_ID: tech.tekkiech.horizonglass
+    HG_NAME: HorizonGlass
+  # A Debug build is a separate app to macOS: its own folder permissions, preferences, settings folder and
+  # screen saver, shown as "HorizonGlass dev".
+  configs:
+    Debug:
+      HG_ID: tech.tekkiech.horizonglass.dev
+      HG_NAME: HorizonGlass dev
 
 configFiles:
   Debug: xcconfig/Signing.xcconfig
@@ -32,10 +42,12 @@ targets:
       - target: WallpaperConfig
       - target: WallpaperEngine
       - target: WallpaperPacker
+      # Installed from here when the user asks for it (Sources/App/SaverInstaller.swift).
+      - {target: HorizonGlassSaver, link: false, embed: true, codeSign: true, copy: {destination: plugins}}
     info:
       path: Sources/App/Info.plist
       properties:
-        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleDisplayName: $(HG_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
@@ -49,17 +61,8 @@ targets:
         NSNetworkVolumesUsageDescription: HorizonGlass saves the wallpapers you export here, because you chose this server.
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: tech.tekkiech.horizonglass
-        APP_DISPLAY_NAME: HorizonGlass
+        PRODUCT_BUNDLE_IDENTIFIER: $(HG_ID)
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: "0.1.0"        # the only place the version lives
-        CURRENT_PROJECT_VERSION: "1"      # release builds use the commit count
-      # A Debug build is a separate app to macOS: its own folder permissions, preferences and
-      # settings folder, shown as "HorizonGlass dev".
-      configs:
-        Debug:
-          PRODUCT_BUNDLE_IDENTIFIER: tech.tekkiech.horizonglass.dev
-          APP_DISPLAY_NAME: HorizonGlass dev
 
   # The .metal files as text (#embed) and the uniforms they share with Swift. Compiled at launch by
   # macOS, so building needs no Metal toolchain.
@@ -105,12 +108,15 @@ targets:
       - target: WallpaperEngine
       - target: WallpaperConfig
 
-  # A wallpaper that moves, as a screen saver. macOS loads it into a sandboxed process of its own.
-  # scripts/install-saver.sh gives it a look and puts it in place.
+  # A wallpaper that moves, as a screen saver. macOS loads it into a sandboxed process of its own. It reads what to
+  # show from the app's support folder.
   HorizonGlassSaver:
     type: bundle
     platform: macOS
-    sources: [Sources/Saver]
+    sources:
+      - Sources/Saver
+      - path: Resources/Saver
+        buildPhase: resources
     # XcodeGen links libraries into apps by itself, but not into bundles.
     dependencies:
       - {target: WallpaperConfig, link: true}
@@ -119,20 +125,28 @@ targets:
     info:
       path: Sources/Saver/Info.plist
       properties:
-        CFBundleDisplayName: HorizonGlass
+        # Without it macOS guesses the executable from the bundle's file name, and the installed copy has another.
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundlePackageType: BNDL
+        CFBundleName: $(HG_NAME)
+        CFBundleDisplayName: $(HG_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSPrincipalClass: HorizonGlassSaverView
+        NSPrincipalClass: $(HG_SAVER_CLASS)
+        HGSupportFolder: $(HG_NAME)
     settings:
       base:
         PRODUCT_NAME: HorizonGlass
         PRODUCT_MODULE_NAME: HorizonGlassSaver
-        PRODUCT_BUNDLE_IDENTIFIER: tech.tekkiech.horizonglass.saver
+        PRODUCT_BUNDLE_IDENTIFIER: $(HG_ID).saver
         WRAPPER_EXTENSION: saver
+        HG_SAVER_CLASS: HorizonGlassSaverView
+        COMBINE_HIDPI_IMAGES: NO  # macOS looks for thumbnail.png and thumbnail@2x.png
         # macOS's screen saver process is arm64e and may refuse plain arm64.
         ARCHS: arm64 arm64e
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
+      configs:
+        Debug:
+          HG_SAVER_CLASS: HorizonGlassDevSaverView
 
   # Runs the screen saver in a sandbox like macOS's, for scripts/gate.zsh. Not shipped.
   SaverHost:
@@ -181,7 +195,6 @@ schemes:
     build:
       targets:
         HorizonGlass: all
-        HorizonGlassSaver: all
         SaverHost: all
         hgtool: all
         HorizonGlassTests: [test]

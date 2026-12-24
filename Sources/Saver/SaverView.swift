@@ -7,7 +7,11 @@ import os
 
 /// A HorizonGlass wallpaper that moves. macOS loads this bundle into a sandboxed process of its own
 /// (legacyScreenSaver) and makes one view per display, and one for the preview in System Settings.
+#if DEBUG
+@objc(HorizonGlassDevSaverView)  // macOS may load a release and a Debug build into one process
+#else
 @objc(HorizonGlassSaverView)
+#endif
 final class SaverView: ScreenSaverView {
     /// Read them with: log show --last 10m --predicate 'subsystem == "tech.tekkiech.horizonglass.saver"'
     private static let log = Logger(subsystem: "tech.tekkiech.horizonglass.saver", category: "saver")
@@ -16,13 +20,13 @@ final class SaverView: ScreenSaverView {
     /// The movement of this run, the same for all displays.
     private static var motion = Motion(began: 0, ended: 0)
     /// The app listens to this (Handover.swift) and goes on with the same movement when macOS ends the screen saver.
-    private static let moving = Notification.Name("tech.tekkiech.horizonglass.saver.moving")
+    private static let moving = Notification.Name("\(bundle.bundleIdentifier ?? "").moving")
+    private static let bundle = Bundle(for: SaverView.self)
 
     private struct Work { var onTheWay = 0, pictures = 0, gpu = 0.0 }
 
     private let number: Int
-    private let look: Look
-    private let curve = SolarCurve(latitude: HomeLatitude.estimate())
+    private var settings: SaverSettings
     private var picture = CAMetalLayer()
     private var live: LiveRenderer?
     private let work = OSAllocatedUnfairLock(initialState: Work())
@@ -36,9 +40,8 @@ final class SaverView: ScreenSaverView {
     override init?(frame: NSRect, isPreview: Bool) {
         Self.made += 1
         number = Self.made
-        look = Self.bundledLook()
+        settings = Self.savedSettings()
         super.init(frame: frame, isPreview: isPreview)
-        animationTimeInterval = ProcessInfo.processInfo.isLowPowerModeEnabled ? 1 / 30 : 1 / 60
         layer = picture
         wantsLayer = true
         getReady()
@@ -49,22 +52,24 @@ final class SaverView: ScreenSaverView {
         let centre = DistributedNotificationCenter.default()
         centre.addObserver(self, selector: #selector(ended), name: .init("com.apple.screensaver.willstop"), object: nil, suspensionBehavior: .deliverImmediately)
         centre.addObserver(self, selector: #selector(started), name: .init("com.apple.screensaver.didstart"), object: nil, suspensionBehavior: .deliverImmediately)
-        Self.log.notice("\(self.number) made \(Int(frame.width))x\(Int(frame.height)) preview=\(isPreview) family=\(self.look.family.rawValue, privacy: .public) seed=\(self.look.seed)")
+        Self.log.notice("\(self.number) made \(Int(frame.width))x\(Int(frame.height)) preview=\(isPreview) family=\(self.settings.look.family.rawValue, privacy: .public) seed=\(self.settings.look.seed)")
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used by macOS") }
 
-    /// The look this copy was installed with.
-    private static func bundledLook() -> Look {
-        guard let url = Bundle(for: SaverView.self).url(forResource: "Look", withExtension: "conf"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else { return Look() }
-        var issues: [String] = []
-        return Look(ConfFile(text: text), issues: &issues)
+    /// What the app was last asked to show here. In the sandbox the home folder is a container, so it is looked up.
+    private static func savedSettings() -> SaverSettings {
+        let name = bundle.object(forInfoDictionaryKey: "HGSupportFolder") as? String ?? "HorizonGlass"
+        let home = getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
+        let folder = name.hasPrefix("/") ? name : "\(home)/Library/Application Support/\(name)"
+        return SaverSettings(in: URL(fileURLWithPath: folder)) ?? SaverSettings(look: Look(), latitude: HomeLatitude.estimate())
     }
 
     // MARK: Start and stop
 
     override func startAnimation() {
+        getReady()
+        animationTimeInterval = 1 / LiveRenderer.rate(settings.look.family)
         super.startAnimation()
         begin("start")
     }
@@ -110,7 +115,7 @@ final class SaverView: ScreenSaverView {
         live.set(up: picture, points: bounds.size, scale: window.backingScaleFactor)
         let asked = CACurrentMediaTime()
         do {
-            try live.drawFirst(Moment(look: look, curve: curve, hour: curve.hour(at: .now)), samples: WallpaperRenderer.samples, on: picture)
+            try live.drawFirst(still, samples: WallpaperRenderer.samples, on: picture)
         } catch { return Self.log.error("\(self.number) no still: \(error.localizedDescription, privacy: .public)") }
         showsStill = true
         Self.log.notice("\(self.number) shows the still after \((CACurrentMediaTime() - asked) * 1000, format: .fixed(precision: 0)) ms")
@@ -120,9 +125,15 @@ final class SaverView: ScreenSaverView {
         }
     }
 
+    /// Views outlive their run, so a view asks again what to show each time it starts.
     private func getReady() {
+        let saved = Self.savedSettings()
+        if saved != settings {
+            if saved.look.family != settings.look.family { live = nil }
+            settings = saved
+        }
         guard live == nil else { return }
-        do { live = try LiveRenderer(look.family) } catch {
+        do { live = try LiveRenderer(settings.look.family) } catch {
             Self.log.error("\(self.number) cannot draw: \(error.localizedDescription, privacy: .public)")
         }
     }
@@ -192,6 +203,12 @@ final class SaverView: ScreenSaverView {
 
     // MARK: Drawing
 
+    /// The wallpaper as it looks at this moment.
+    private var still: Moment {
+        let curve = SolarCurve(latitude: settings.latitude)
+        return Moment(look: settings.look, curve: curve, hour: curve.hour(at: .now))
+    }
+
     override func animateOneFrame() {
         guard let live, let began, let window, bounds.width > 1 else { return }
         // Two pictures on the way are enough. Waiting for a third would only add delay.
@@ -200,7 +217,7 @@ final class SaverView: ScreenSaverView {
         guard let drawable = picture.nextDrawable() else { return }
 
         let now = CACurrentMediaTime(), motion = small ? Motion(began: began) : Self.motion
-        let moment = Moment(look: look, curve: curve, hour: curve.hour(at: .now)).moving(motion, at: now)
+        let moment = still.moving(motion, at: now)
         work.withLock { $0.onTheWay += 1 }
         do {
             try live.draw(moment, samples: WallpaperRenderer.samples, into: drawable.texture, show: drawable) { [work] gpu in

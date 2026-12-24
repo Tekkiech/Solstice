@@ -47,7 +47,7 @@ public final class WallpaperRenderer: @unchecked Sendable {
     private let device: MTLDevice
     private let queue: MTLCommandQueue
     private let pipelines: [Family: MTLComputePipelineState]
-    private let tables: Tables
+    private let tables: [Family: Tables]
 
     /// Compiles the shaders: takes a moment, so call it off the main thread.
     public init() throws {
@@ -58,7 +58,7 @@ public final class WallpaperRenderer: @unchecked Sendable {
         deviceName = device.name
         let shaders = try Shaders(device)
         pipelines = try Dictionary(uniqueKeysWithValues: Family.allCases.map { ($0, try shaders.kernel("hg_\($0.rawValue)")) })
-        tables = try Tables(shaders)
+        tables = try Dictionary(uniqueKeysWithValues: Family.allCases.compactMap { family in try Tables(family, shaders).map { (family, $0) } })
         setupSeconds = start.duration(to: .now).seconds
     }
 
@@ -74,8 +74,8 @@ public final class WallpaperRenderer: @unchecked Sendable {
         let pipeline = pipelines[moment.look.family]!
         var scene = moment.scene(size: size, samples: samples)
         var stats = RenderStats()
-        let table = moment.look.family == .crests ? try tables.buffer() : nil
-        if let table {
+        let tables = tables[moment.look.family], table = try tables?.buffer()
+        if let tables, let table {
             stats.gpu += try run {
                 $0.setBytes(&scene, length: MemoryLayout<HGScene>.stride, index: 0)
                 $0.setBuffer(table, offset: 0, index: 3)

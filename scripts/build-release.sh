@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds an arm64 Release of HorizonGlass, signs it, zips it for a GitHub Release and checks the zip.
+# Builds a Release of HorizonGlass for Apple silicon, signs it, zips it for a GitHub Release and checks the zip.
 # No Developer ID, no notarisation.
 #   scripts/build-release.sh [version]     version defaults to MARKETING_VERSION in project.yml
 # Output: build/dist/HorizonGlass-<version>-arm64.zip (+ .sha256), or in the folder named by DIST.
@@ -18,13 +18,17 @@ OUT=${DIST:-build/dist}
 NAME=HorizonGlass-$VERSION-arm64
 
 xcodegen -q
-# Settings given here override xcconfig/Signing.local.xcconfig, which may name a personal certificate.
-xcodebuild -scheme HorizonGlass -configuration Release -derivedDataPath "$DD" -destination 'platform=macOS,arch=arm64' \
-    ARCHS=arm64 ONLY_ACTIVE_ARCH=YES MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" \
+# Settings given here override xcconfig/Signing.local.xcconfig, which may name a personal certificate. The
+# destination is generic because one for this Mac would build the screen saver without its arm64e half.
+xcodebuild -scheme HorizonGlass -configuration Release -derivedDataPath "$DD" -destination generic/platform=macOS \
+    ONLY_ACTIVE_ARCH=NO MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" \
     CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build -quiet
 
 rm -rf "${OUT:?}" && mkdir -p "$OUT"
 ditto "$DD/Build/Products/Release/HorizonGlass.app" "$OUT/HorizonGlass.app"
+
+# The screen saver inside is code of its own and has to be signed before the app around it.
+sign() { codesign --force "$@" "$OUT/HorizonGlass.app/Contents/PlugIns/HorizonGlass.saver" && codesign --force "$@" "$OUT/HorizonGlass.app"; }
 
 FINGERPRINT=
 if [ -n "${SIGNING_P12_BASE64:-}" ]; then
@@ -53,10 +57,10 @@ if [ -n "${SIGNING_P12_BASE64:-}" ]; then
     fi
     FINGERPRINT=$(security find-identity -p codesigning "$KC" | awk '/"HorizonGlass"/ { print $2; exit }')
     [ -n "$FINGERPRINT" ] || { echo "no HorizonGlass identity in SIGNING_P12_BASE64"; exit 1; }
-    codesign --force --keychain "$KC" --sign "$FINGERPRINT" "$OUT/HorizonGlass.app"
+    sign --keychain "$KC" --sign "$FINGERPRINT"
 else
     echo "warning: SIGNING_P12_BASE64 not set, signing ad-hoc"
-    codesign --force --sign - "$OUT/HorizonGlass.app"
+    sign --sign -
 fi
 
 (cd "$OUT" && ditto -c -k --keepParent HorizonGlass.app "$NAME.zip" && shasum -a 256 "$NAME.zip" > "$NAME.zip.sha256")

@@ -1,7 +1,7 @@
 # Checks that need a person
 
 `scripts/gate.zsh` and `scripts/update-test.zsh` check what a script can check. These steps are for the
-rest. They take about 20 minutes. Tick a box only if you did the step and saw what it says.
+rest. They take about 25 minutes. Tick a box only if you did the step and saw what it says.
 
 **What the scripts cannot see.** The panel over whatever is behind it. Hovering and animations. How a drag
 feels: the scripts prove which axis a control follows and that it stays under the pointer, and no more.
@@ -16,7 +16,7 @@ have installed is not touched. The last section puts everything back.
 
 - [ ] Build it and open it:
   ```sh
-  xcodegen && xcodebuild -scheme HorizonGlass -configuration Debug -derivedDataPath build/DerivedData build
+  xcodegen && xcodebuild -scheme HorizonGlass -configuration Debug -derivedDataPath build/DerivedData -destination generic/platform=macOS build
   ```
   ```sh
   open build/DerivedData/Build/Products/Debug/HorizonGlass.app
@@ -54,7 +54,7 @@ The sun chart follows **left and right**:
 The tabs follow **left and right**:
 
 - [ ] Press on the glass around the current tab, drag it across the others and let go between two. It settles
-  on the nearest one. Flick it, and it goes further. A plain click and ⌘1 to ⌘5 work too.
+  on the nearest one. Flick it, and it goes further. A plain click and ⌘1 to ⌘6 work too.
 - [ ] Your verdict: nothing sticks, lags or overshoots.
 
 ## 3. Export
@@ -156,8 +156,26 @@ Then do the second, third and fourth step below. After a release is on GitHub, d
 - [ ] After the next release, the panel offers it. Click **Install**. The app closes and comes back with the
   new version in Studio › General. macOS does not block it.
 
-## 8. Put everything back
+## 8. Screen saver
 
+- [ ] In the studio, click **Motion**, then **Use as Screen Saver**. It says that it is installed. Click **Open System
+  Settings**, then **Screen Saver…**, and choose **HorizonGlass dev** under Other.
+- [ ] Export the same look and set it as wallpaper. Back in the screen saver settings, click **Preview**. The desktop
+  fades into the same picture, with no black in between, and the shapes begin to move.
+- [ ] Wait ten seconds and move the mouse. The movement carries on behind your windows and comes to rest in about five
+  seconds. Nothing jumps or flashes.
+- [ ] Start it without Preview, with a hot corner or by waiting. It ends the same way. An app that keeps the display
+  awake also keeps the screen saver from starting by itself.
+- [ ] Let it run until your Mac asks for a password. The lock screen stands still. After you unlock, the picture makes
+  one short wave.
+- [ ] Choose another family in the studio and click **Use This Look** in Motion. The next start shows it. You do not have
+  to choose the screen saver again.
+- [ ] Untick **Come to rest on the desktop**. Now the screen saver simply ends.
+- [ ] Click **Remove**. It is gone from System Settings too.
+
+## 9. Put everything back
+
+- [ ] In Studio › Motion click **Remove**, if the screen saver is still installed.
 - [ ] Quit HorizonGlass dev and run:
   ```sh
   rm -r ~/Library/Application\ Support/HorizonGlass\ dev ~/Library/Logs/HorizonGlass\ dev ~/Library/HTTPStorages/tech.tekkiech.horizonglass.dev

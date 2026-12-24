@@ -21,6 +21,8 @@ public struct Preferences: Equatable, Sendable {
     public var latitude: Double
     public var outputFolder: URL
     public var checksForUpdates = true
+    /// Whether the wallpaper comes to rest on the desktop when the screen saver ends.
+    public var settlesOnDesktop = true
 
     public static let frameCounts = 8...24
     /// Not up to 1: the last 5% makes the file 60% larger, and with it the memory an export needs
@@ -28,7 +30,7 @@ public struct Preferences: Equatable, Sendable {
     public static let qualities = 0.5...0.95
     public static let latitudes = -66.0...66.0
 
-    private enum Key: String { case exportKind, exportSize, exportFrames, exportQuality, latitude, outputFolder, checksForUpdates }
+    private enum Key: String { case exportKind, exportSize, exportFrames, exportQuality, latitude, outputFolder, checksForUpdates, settlesOnDesktop }
 
     public init(_ defaults: UserDefaults, latitude home: Double = HomeLatitude.estimate(),
                 pictures: URL = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]) {
@@ -42,6 +44,7 @@ public struct Preferences: Equatable, Sendable {
         if let latitude: Double = value(.latitude) { self.latitude = min(max(latitude.rounded(), Self.latitudes.lowerBound), Self.latitudes.upperBound) }
         if let path: String = value(.outputFolder), path.hasPrefix("/") { outputFolder = URL(fileURLWithPath: path, isDirectory: true) }
         if let checks: Bool = value(.checksForUpdates) { checksForUpdates = checks }
+        if let settles: Bool = value(.settlesOnDesktop) { settlesOnDesktop = settles }
     }
 
     /// Stores what differs from `old`, so a value the user never touched keeps following its default.
@@ -56,6 +59,7 @@ public struct Preferences: Equatable, Sendable {
         store(.latitude, \.latitude, latitude)
         store(.outputFolder, \.outputFolder, outputFolder.path)
         store(.checksForUpdates, \.checksForUpdates, checksForUpdates)
+        store(.settlesOnDesktop, \.settlesOnDesktop, settlesOnDesktop)
     }
 }
 

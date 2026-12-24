@@ -9,6 +9,7 @@ The families are Horizon Light, Ribbons & Ridges, Depth Gradient and Glass Crest
 - **Two kinds of wallpaper.** "Follows the Sun" holds a whole day in 8 to 24 pictures. "Light and Dark" holds two that switch with the appearance of your Mac.
 - **5K or 6K.** 5120 × 2880 or 6016 × 3384 pixels with 10 bits per channel in Display P3.
 - **Seeds.** A number decides the shapes. The same seed and settings bring the same scene back, and a `manifest.json` next to every wallpaper records them.
+- **A screen saver.** Any look can also move while you are away. It starts from the wallpaper and comes to rest on the desktop when you are back.
 - **A settings file you can edit.** Change it in any text editor and the preview follows.
 
 <picture>
@@ -47,13 +48,19 @@ Click the half sun in the menu bar. The panel has a preview, the four families, 
 
 Drag along the coloured strip to see the scene at another time of day. The small sun and moon below it mark the pictures used for Light and Dark. **New Shapes** draws the scene with another seed.
 
-**Open Studio…** opens a window with the rest. The slider beside the large preview moves the horizon up and down. **Look** has the shape and the colours. **Light** has the path of the sun, the times for Light and Dark, and your latitude. **Export** has the size, the number of pictures, the quality and the folder. **Presets** keeps looks under a name. Eight come with the app.
+**Open Studio…** opens a window with the rest. The slider beside the large preview moves the horizon up and down. **Look** has the shape and the colours. **Light** has the path of the sun, the times for Light and Dark, and your latitude. **Motion** has the screen saver. **Export** has the size, the number of pictures, the quality and the folder. **Presets** keeps looks under a name. Eight come with the app.
 
 Hold Option while you drag the strip, the horizon or the sun chart for fine steps. Double-click a number to get its default back.
 
 When an export is done, **Set as Wallpaper** puts it on every display. Nothing else in the app changes your wallpaper. You can also add the file in **System Settings › Wallpaper**, under Your Photos, with **Add Photo › Choose File**. The menu next to the wallpaper's name there switches between the changing wallpaper and its two stills.
 
 <br clear="right">
+
+### Screen saver
+
+In Studio › Motion, click **Use as Screen Saver**. Then open **System Settings › Wallpaper**, click **Screen Saver…** and choose HorizonGlass under Other. You do this once. To show another look later, set it up in the studio and click **Use This Look**.
+
+If your wallpaper has the same look, the screen saver starts from the picture on your desktop, in the same light, and the shapes begin to move. When you come back, the movement carries on behind your windows for a few seconds and settles into the wallpaper. HorizonGlass has to be open for that. You can turn it off on the same page. **Remove** takes the screen saver off your Mac.
 
 ### Your files
 
@@ -62,6 +69,8 @@ When an export is done, **Set as Wallpaper** puts it on every display. Nothing e
 | `~/Pictures/HorizonGlass/` | A folder for each wallpaper, with the `.heic` and its `manifest.json`. You can choose another place in Studio › Export. |
 | `~/Library/Application Support/HorizonGlass/HorizonGlass.conf` | The current look as plain text |
 | `~/Library/Application Support/HorizonGlass/presets/` | Presets, in the same format |
+| `~/Library/Screen Savers/HorizonGlass.saver` | The screen saver, once you have asked for it. An update of the app updates it. |
+| `~/Library/Application Support/HorizonGlass/Screen Saver.conf` | The look the screen saver shows |
 | `~/Library/Logs/HorizonGlass/live.log` | Times, sizes and memory, for reporting a problem |
 
 Studio › General opens the settings file and shows the log. HorizonGlass changes only the values in `HorizonGlass.conf`. Your comments stay, and so do lines it does not know. If it cannot use a value, it tells you which one and what it used in its place.
@@ -84,6 +93,8 @@ To go by the sun where you are, macOS itself needs Location Services switched on
 - The sun's path in the file is that of an equinox. In winter the sun stays lower, so macOS may never reach the brightest pictures.
 - macOS switches from one picture to the next. With more pictures the steps are smaller.
 - On an M1 Pro, a 6K wallpaper with 24 pictures takes about 12 seconds. It needs 2.5 GB of free disk space while it draws and about 500 MB of memory. With the grain and the quality at their highest, it needs about 1 GB of memory.
+- The lock screen stands still. Apple gives other apps no way to move it, so if your Mac asks for a password after the screen saver, the movement stops there and a short wave follows once you are in.
+- Horizon Light moves at 30 pictures a second, the other families at 60.
 - The interface is in English only.
 
 ## Build
@@ -94,16 +105,16 @@ You need Xcode 26 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 brew install xcodegen
 git clone https://github.com/Tekkiech/HorizonGlass.git
 cd HorizonGlass
-xcodegen && xcodebuild -scheme HorizonGlass -configuration Debug -derivedDataPath build/DerivedData build
+xcodegen && xcodebuild -scheme HorizonGlass -configuration Debug -derivedDataPath build/DerivedData -destination generic/platform=macOS build
 open build/DerivedData/Build/Products/Debug/HorizonGlass.app
 ```
 
-A Debug build calls itself HorizonGlass dev and has settings of its own, so it can run next to a release.
+A Debug build calls itself HorizonGlass dev and has settings and a screen saver of its own, so it can run next to a release. The generic destination matters for the screen saver. Without it the build leaves out arm64e, and macOS's own process for screen savers runs as that.
 
 | Command | What it does |
 |---|---|
 | `xcodebuild test -scheme HorizonGlass -derivedDataPath build/DerivedData` | Runs the unit tests |
-| `scripts/gate.zsh` | Runs the app on folders of its own and checks settings, exports, memory, crashes, a full disk, dragging and every screen. Takes about a minute. |
+| `scripts/gate.zsh` | Runs the app on folders of its own and checks settings, exports, memory, crashes, a full disk, the screen saver, dragging and every screen. Takes about a minute. |
 | `scripts/update-test.zsh` | Puts the updater through wrong downloads and a right one, with a throwaway certificate |
 | `scripts/build-release.sh` | Builds and checks a release zip |
 | `hgtool`, next to the Debug app | Draws, exports and inspects wallpapers from Terminal |

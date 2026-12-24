@@ -20,11 +20,17 @@ value() { /usr/libexec/PlistBuddy -c "Print :$1" "$APP/Contents/Info.plist"; }
 [ "$(value CFBundleDisplayName)" = HorizonGlass ] || fail "display name is $(value CFBundleDisplayName)"
 [ "$(lipo -archs "$APP/Contents/MacOS/HorizonGlass")" = arm64 ] || fail "architecture"
 [ "$(find "$APP/Contents/MacOS" -type f | wc -l | xargs)" = 1 ] || fail "more than one executable"
+SAVER=$APP/Contents/PlugIns/HorizonGlass.saver
+[ "$(find "$APP/Contents/PlugIns" -mindepth 1 -maxdepth 1)" = "$SAVER" ] || fail "the app must hold the screen saver and no other plug-in"
+# macOS's own process for screen savers is arm64e.
+[ "$(lipo -archs "$SAVER/Contents/MacOS/HorizonGlass")" = "arm64 arm64e" ] || fail "architectures of the screen saver"
+[ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$SAVER/Contents/Info.plist")" = $ID.saver ] || fail "bundle ID of the screen saver"
 
-codesign --verify --strict --all-architectures "$APP" || fail "signature"
+codesign --verify --strict --deep --all-architectures "$APP" || fail "signature"
 if [ -n "$FINGERPRINT" ]; then
     # The same test macOS and the in-app updater apply.
     codesign --verify --strict -R="identifier \"$ID\" and certificate leaf = H\"$FINGERPRINT\"" "$APP" || fail "not signed with certificate $FINGERPRINT"
+    codesign --verify --strict -R="identifier \"$ID.saver\" and certificate leaf = H\"$FINGERPRINT\"" "$SAVER" || fail "the screen saver is not signed with certificate $FINGERPRINT"
 fi
 # Release builds are signed with a certificate that names only the app, never a person.
 AUTHORITY=$(codesign -dvv "$APP" 2>&1 | sed -n 's/^Authority=//p' | head -1)

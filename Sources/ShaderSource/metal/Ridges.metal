@@ -1,8 +1,6 @@
 #line 2 "Ridges.metal"
 // Ribbons & Ridges: thick sheets that overlap and flow in step, lit from the sun's side.
 
-struct Edge { float y; float slope; };
-
 static float ridgeHeight(float x, float i, constant HGScene &s) {
     uint seed = s.seed * 13u + 5u;
     float n = float(s.layers);
@@ -31,14 +29,23 @@ static Edge ridgeEdge(float x, float i, constant HGScene &s) {
     return e;
 }
 
+kernel void hg_ridges_tables(constant HGScene &s [[buffer(0)]], device float2 *table [[buffer(3)]], uint at [[thread_position_in_grid]]) {
+    if (at < OUTLINES) return;
+    Point o = outlinePoint(at, HG_EDGE, s);
+    if (o.layer >= s.layers) return;
+    Edge e = ridgeEdge(o.x, float(o.layer), s);
+    table[at] = float2(e.y, e.slope);
+}
+
 struct Ridges {
-    static constant bool knowsSharp = false;
-    static float3 shade(float2 p, float pixel, constant HGScene &s, Table, thread bool &) {
+    static constant bool knowsSharp = true;
+    static float3 shade(float2 p, float pixel, constant HGScene &s, Table table, thread bool &sharp) {
         int n = int(s.layers);
         for (int i = n - 1; i >= 0; i--) {
-            Edge e = ridgeEdge(p.x, float(i), s);
+            Edge e = edgeAt(p.x, i, s, table);
             float along = 1 / sqrt(1 + e.slope * e.slope);
             float d = (e.y - p.y) * along;  // distance into the sheet from its edge
+            sharp = sharp || abs(d) < 1.5 * pixel;
             if (d < 0) continue;
 
             float t = n > 1 ? float(i) / float(n - 1) : 0.5;
@@ -60,7 +67,7 @@ struct Ridges {
 
             // The sheet in front rests on this one and shades it.
             if (i + 1 < n) {
-                Edge f = ridgeEdge(p.x - toSun.x * 0.035, float(i + 1), s);
+                Edge f = edgeAt(p.x - toSun.x * 0.035, i + 1, s, table);
                 float gap = max((p.y - f.y) / sqrt(1 + f.slope * f.slope), 0.0);
                 float shade = 0.62 * exp(-gap / mix(0.022, 0.120, s.softness)) + 0.30 * exp(-gap / 0.34);
                 // Shadows keep colour: light that reaches them has bounced off the sheets around.
@@ -71,8 +78,12 @@ struct Ridges {
             return light;
         }
         float3 light = linear(backdrop(p.y, s)) + sunlight(p, s);
-        if (s.night > 0) light += s.night * stars(p, pixel, s) * linear(s.accent.xyz) * 1.6;
-        Edge f = ridgeEdge(p.x, 0, s);
+        if (s.night > 0) {
+            float star = s.night * stars(p, pixel, s);
+            light += star * linear(s.accent.xyz) * 1.6;
+            sharp = sharp || star > 0.004;
+        }
+        Edge f = edgeAt(p.x, 0, s, table);
         float gap = max((p.y - f.y) / sqrt(1 + f.slope * f.slope), 0.0);
         return light * (1 - 0.22 * exp(-gap / 0.12));
     }

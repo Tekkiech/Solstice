@@ -258,6 +258,32 @@ final class PresetStoreTests: XCTestCase {
     }
 }
 
+final class SaverSettingsTests: XCTestCase {
+    func testRoundTrip() throws {
+        let folder = temporaryFolder(self).appendingPathComponent("not there yet")
+        XCTAssertNil(SaverSettings(in: folder))
+        var look = Look()
+        (look.family, look.seed, look.relief, look.hue, look.lightHour) = (.crests, 2756, 0.78, -17, 9)
+        let settings = SaverSettings(look: look, latitude: -34)
+        try settings.write(in: folder)
+        XCTAssertEqual(SaverSettings(in: folder), settings)
+        look.seed = 1
+        try SaverSettings(look: look, latitude: 70).write(in: folder)
+        XCTAssertEqual(SaverSettings(in: folder)?.look.seed, 1)
+        XCTAssertEqual(SaverSettings(in: folder)?.latitude, Preferences.latitudes.upperBound, "kept within the limits")
+    }
+
+    /// The hours of the Light and Dark stills are not part of the movement.
+    func testMovesLike() {
+        var a = Look(), b = Look()
+        (a.lightHour, b.darkHour) = (8, 21)
+        XCTAssertNotEqual(a, b)
+        XCTAssertTrue(a.movesLike(b))
+        b.seed += 1
+        XCTAssertFalse(a.movesLike(b))
+    }
+}
+
 final class PreferencesTests: XCTestCase {
     func testOnlyChangesAreStored() {
         let suite = "hg-test-\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite)!
@@ -277,6 +303,18 @@ final class PreferencesTests: XCTestCase {
         defaults.set("8k", forKey: "exportSize")
         XCTAssertEqual(Preferences(defaults, latitude: 0, pictures: pictures).frames, 24)
         XCTAssertEqual(Preferences(defaults, latitude: 0, pictures: pictures).size, .fiveK)
+    }
+
+    func testSwitchesAreRemembered() {
+        let suite = "hg-test-\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let old = Preferences(defaults)
+        XCTAssertTrue(old.settlesOnDesktop && old.checksForUpdates, "both are on until someone turns them off")
+        var new = old
+        new.settlesOnDesktop = false
+        new.save(to: defaults, changedFrom: old)
+        XCTAssertFalse(Preferences(defaults).settlesOnDesktop)
+        XCTAssertTrue(Preferences(defaults).checksForUpdates)
     }
 
     func testLatitudeFromTheTimeZone() {

@@ -38,7 +38,7 @@ final class StudioWindow {
 }
 
 enum StudioPage: String, CaseIterable, Identifiable {
-    case look, light, export, presets, general
+    case look, light, motion, export, presets, general
 
     static let key = "studioPage"
     var id: String { rawValue }
@@ -47,6 +47,7 @@ enum StudioPage: String, CaseIterable, Identifiable {
         switch self {
         case .look: "Look"
         case .light: "Light"
+        case .motion: "Motion"
         case .export: "Export"
         case .presets: "Presets"
         case .general: "General"
@@ -57,6 +58,7 @@ enum StudioPage: String, CaseIterable, Identifiable {
         switch self {
         case .look: "paintpalette"
         case .light: "sun.horizon"
+        case .motion: "play.display"
         case .export: "square.and.arrow.down"
         case .presets: "square.stack"
         case .general: "gearshape"

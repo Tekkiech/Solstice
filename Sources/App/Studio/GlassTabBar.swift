@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Tabs with a glass selector that slides between them and can be dragged by hand, settling on the
-/// nearest one when let go. ⌘1 to ⌘5 switch too. Before macOS 26 the selector is frosted material.
+/// nearest one when let go. ⌘1 to ⌘6 switch too. Before macOS 26 the selector is frosted material.
 ///
 /// One gesture handles clicks and drags. Buttons for the tabs would take the mouse before a drag starts.
 struct GlassTabBar: View {

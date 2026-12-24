@@ -31,6 +31,8 @@ final class AppController {
     private(set) var skyColours: [Color] = []
     private(set) var presets: [(name: String, look: Look)] = []
     private(set) var opensAtLogin = SMAppService.Status.notRegistered
+    /// What the installed screen saver shows, nil if there is none.
+    var saver: SaverSettings?
     /// Changes whenever a thumbnail arrives, so views that show one draw again.
     private(set) var thumbnailCount = 0
 
@@ -57,6 +59,7 @@ final class AppController {
     @ObservationIgnored private let scratch: URL?
     @ObservationIgnored let store: LookStore
     @ObservationIgnored let presetStore: PresetStore
+    @ObservationIgnored private let saverInstaller: SaverInstaller
     @ObservationIgnored let bundledPresets = Bundle.main.url(forResource: "Presets", withExtension: nil)
     @ObservationIgnored private var renderer: WallpaperRenderer?
     @ObservationIgnored private var previews: PreviewRenderer?
@@ -64,7 +67,7 @@ final class AppController {
     @ObservationIgnored private let exportQueue = DispatchQueue(label: "tech.tekkiech.horizonglass.export", qos: .userInitiated)
     @ObservationIgnored private let exportGroup = DispatchGroup()
     @ObservationIgnored private var control: ExportControl?
-    @ObservationIgnored private let handover = Handover()
+    @ObservationIgnored private let handover: Handover
     @ObservationIgnored private var activity: NSObjectProtocol?
     @ObservationIgnored private var signalSources: [DispatchSourceSignal] = []
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
@@ -103,6 +106,8 @@ final class AppController {
         store = LookStore(folder: support)
         presetStore = PresetStore(settings: store)
         updates = UpdateCheck(options: options)
+        saverInstaller = SaverInstaller(name: Self.appName, folder: options.saverFolder)
+        handover = Handover(support: support)
 
         apply(store.load(), source: "launch")
         if let bundledPresets {
@@ -119,7 +124,9 @@ final class AppController {
         }
         sweep()
         watchSystem()
-        if options.supportFolder == nil { handover.watch() }  // test runs leave the desktop alone
+        // Test runs leave the user's desktop and screen saver alone.
+        if options.supportFolder == nil { handover.watch { [weak self] in self?.preferences.settlesOnDesktop ?? false } }
+        if options.supportFolder == nil || options.saverFolder != nil { updateSaver() }
         let updates = updates
         updates.start { [weak self] in self?.preferences.checksForUpdates ?? false }
     }
@@ -331,6 +338,9 @@ final class AppController {
 
     var activePreset: String? { presets.first { $0.look == look }?.name }
 
+    /// The preset's name if a look is one, otherwise the family's.
+    func name(of look: Look) -> String { presets.first { $0.look.movesLike(look) }?.name ?? look.family.title }
+
     func loadPreset(_ name: String) {
         attempt("load “\(name)”") {
             try presetStore.load(name)
@@ -429,6 +439,55 @@ final class AppController {
 
     var iconState: IconState { exporting != nil ? .exporting : problems.isEmpty ? .ready : .problem }
 
+    // MARK: Screen saver
+
+    /// Installs the screen saver if it is not there yet, and has it show the current look from its next start on.
+    func useAsScreenSaver() {
+        let first = !saverInstaller.isInstalled
+        do {
+            try SaverSettings(look: look, latitude: preferences.latitude).write(in: store.folder)
+            if !saverInstaller.isCurrent { try saverInstaller.install() }
+            Log.write("saver: \(first ? "installed" : "changed") family=\(look.family.rawValue) seed=\(look.seed)")
+            notify(first ? "Installed. Now choose \(Self.appName) in System Settings." : "The screen saver shows this look from now on.")
+        } catch {
+            Log.write("saver: not installed: \(error)")
+            notify("The screen saver could not be installed: \(error.localizedDescription)", isError: true)
+        }
+        refreshSaver()
+    }
+
+    func removeScreenSaver() {
+        do {
+            try saverInstaller.remove()
+            try? FileManager.default.removeItem(at: SaverSettings.file(in: store.folder))
+            Log.write("saver: removed")
+        } catch {
+            Log.write("saver: not removed: \(error)")
+            notify("The screen saver could not be removed: \(error.localizedDescription)", isError: true)
+        }
+        refreshSaver()
+    }
+
+    /// The user may have deleted it in System Settings.
+    func refreshSaver() {
+        guard !options.rendersOnly else { return }
+        saver = saverInstaller.isInstalled ? SaverSettings(in: store.folder) ?? SaverSettings(look: Look(), latitude: preferences.latitude) : nil
+    }
+
+    /// A new version of the app brings a new screen saver along.
+    private func updateSaver() {
+        if saverInstaller.isInstalled, !saverInstaller.isCurrent {
+            do {
+                try saverInstaller.install()
+                Log.write("saver: updated")
+            } catch { Log.write("saver: not updated: \(error)") }
+        }
+        refreshSaver()
+    }
+
+    /// Where the user chooses a screen saver.
+    func openWallpaperSettings() { openSystemSettings("com.apple.Wallpaper-Settings.extension") }
+
     // MARK: Open at login
 
     func setOpensAtLogin(_ on: Bool) {
@@ -505,6 +564,10 @@ final class AppController {
 
     private func runLaunchTasks() {
         if options.rendersOnly { return Snapshots.run(self) }
+        if options.saverFolder != nil {
+            if options.testUseSaver { useAsScreenSaver() }
+            if options.testRemoveSaver { removeScreenSaver() }
+        }
         if let folder = options.testHandover {
             Task { await handover.test(look, pictures: folder); NSApp.terminate(nil) }
         }

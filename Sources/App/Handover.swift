@@ -13,15 +13,21 @@ import os
 @MainActor
 final class Handover: NSObject {
     /// Sent by SaverView. The object is the time it began, on the Mac's clock.
-    private static let moving = Notification.Name("tech.tekkiech.horizonglass.saver.moving")
-    private static let saver = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Screen Savers/HorizonGlass.saver")
+    private static let moving = Notification.Name("\(Bundle.main.bundleIdentifier ?? "").saver.moving")
 
+    /// Where the screen saver reads what to show.
+    private let support: URL
+    private var isWanted: @MainActor () -> Bool = { false }
     private var motion: Motion?
     private var shows: [Show] = []
     /// When the screen saver ended, if macOS counted the screen as locked then.
     private var endedLocked: Double?
 
-    func watch() {
+    init(support: URL) { self.support = support }
+
+    /// `isWanted` is asked at every start of the screen saver.
+    func watch(_ isWanted: @escaping @MainActor () -> Bool) {
+        self.isWanted = isWanted
         let centre = DistributedNotificationCenter.default()
         for (name, action) in [(Self.moving, #selector(saverMoves(_:))), (.init("com.apple.screensaver.willstop"), #selector(saverEnds)),
                                (.init("com.apple.screenIsUnlocked"), #selector(unlocked))] {
@@ -30,7 +36,7 @@ final class Handover: NSObject {
     }
 
     @objc private func saverMoves(_ note: Notification) {
-        guard let began = (note.object as? String).flatMap(Double.init), began <= CACurrentMediaTime() else { return }
+        guard isWanted(), let began = (note.object as? String).flatMap(Double.init), began <= CACurrentMediaTime() else { return }
         motion = Motion(began: began)
         endedLocked = nil
         // Done now, while the screen saver covers everything, so that the takeover itself is instant.
@@ -43,9 +49,9 @@ final class Handover: NSObject {
         let settling = shows.filter(\.isRunning)
         shows.removeAll(where: \.isRunning)
         for show in settling { show.stop() }
-        guard shows.isEmpty, let look = Self.look(ofSaver: Self.saver) else { return }
-        shows = NSScreen.screens.filter { Self.look(on: $0) == look }.compactMap { Show($0, look) }
-        Log.write("handover: ready displays=\(shows.count) of \(NSScreen.screens.count) family=\(look.family.rawValue)")
+        guard shows.isEmpty, let settings = SaverSettings(in: support) else { return }
+        shows = NSScreen.screens.filter { Self.look(on: $0)?.movesLike(settings.look) ?? false }.compactMap { Show($0, settings) }
+        Log.write("handover: ready displays=\(shows.count) of \(NSScreen.screens.count) family=\(settings.look.family.rawValue)")
     }
 
     @objc private func saverEnds() {
@@ -80,12 +86,6 @@ final class Handover: NSObject {
 
     // MARK: Is it the same picture?
 
-    private static func look(ofSaver saver: URL) -> Look? {
-        guard let text = try? String(contentsOf: saver.appendingPathComponent("Contents/Resources/Look.conf"), encoding: .utf8) else { return nil }
-        var issues: [String] = []
-        return Look(ConfFile(text: text), issues: &issues)
-    }
-
     /// What a display's wallpaper was made from, if HorizonGlass made it.
     private static func look(on screen: NSScreen) -> Look? {
         guard let file = NSWorkspace.shared.desktopImageURL(for: screen),
@@ -98,10 +98,11 @@ final class Handover: NSObject {
 
     /// Plays a takeover behind the wallpaper, where nobody sees it, and saves what its window shows on the way.
     func test(_ look: Look, pictures folder: URL) async {
-        guard let screen = NSScreen.main, let show = Show(screen, look, hidden: true) else { return Log.write("handover: no display") }
+        let settings = SaverSettings(look: look, latitude: HomeLatitude.estimate())
+        guard let screen = NSScreen.main, let show = Show(screen, settings, hidden: true) else { return Log.write("handover: no display") }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         // The screen saver ends and starts again while the picture is still settling.
-        if let first = Show(screen, look, hidden: true) {
+        if let first = Show(screen, settings, hidden: true) {
             (shows, motion) = ([first], Motion(began: CACurrentMediaTime() - 60))
             takeOver(CACurrentMediaTime())
             try? await Task.sleep(for: .seconds(1))
@@ -133,8 +134,7 @@ private final class Show: NSObject {
 
     let window: NSWindow
     private let screen: NSScreen
-    private let look: Look
-    private let curve = SolarCurve(latitude: HomeLatitude.estimate())
+    private let settings: SaverSettings
     private let picture = CAMetalLayer()
     private let live: LiveRenderer
     private let work = OSAllocatedUnfairLock(initialState: Work())
@@ -143,9 +143,9 @@ private final class Show: NSObject {
     private var motion = Motion(began: 0)
     private var done: (Show) -> Void = { _ in }
 
-    init?(_ screen: NSScreen, _ look: Look, hidden: Bool = false) {
-        guard let live = try? LiveRenderer(look.family) else { return nil }
-        (self.screen, self.look, self.live) = (screen, look, live)
+    init?(_ screen: NSScreen, _ settings: SaverSettings, hidden: Bool = false) {
+        guard let live = try? LiveRenderer(settings.look.family) else { return nil }
+        (self.screen, self.settings, self.live) = (screen, settings, live)
         live.set(up: picture, points: screen.frame.size, scale: screen.backingScaleFactor)
         let view = NSView(frame: NSRect(origin: .zero, size: screen.frame.size))
         view.layer = picture
@@ -173,7 +173,8 @@ private final class Show: NSObject {
             window.orderFrontRegardless()
             Log.write(String(format: "handover: first picture after %.0f ms", (CACurrentMediaTime() - asked) * 1000))
             let link = screen.displayLink(target: self, selector: #selector(tick))
-            link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+            let rate = Float(LiveRenderer.rate(settings.look.family))
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: rate, preferred: rate)
             link.add(to: .main, forMode: .common)
             self.link = link
         }
@@ -193,7 +194,8 @@ private final class Show: NSObject {
 
     private func draw(shown: (@MainActor @Sendable () -> Void)? = nil) {
         guard let drawable = picture.nextDrawable() else { return finish() }
-        let moment = Moment(look: look, curve: curve, hour: curve.hour(at: .now)).moving(motion, at: CACurrentMediaTime())
+        let curve = SolarCurve(latitude: settings.latitude)
+        let moment = Moment(look: settings.look, curve: curve, hour: curve.hour(at: .now)).moving(motion, at: CACurrentMediaTime())
         work.withLock { $0.onTheWay += 1 }
         do {
             try live.draw(moment, samples: WallpaperRenderer.samples, into: drawable.texture, show: drawable) { [work] gpu in

@@ -119,15 +119,27 @@ Seen on macOS 27.3.1.
 - **macOS's process for outside screen savers is arm64e** (`legacyScreenSaver`, no plain arm64 slice). A
   sandboxed arm64e test program with the same entitlements refused an arm64 bundle and loaded one with both, so
   the saver is built for both. `xcodebuild` needs `-destination generic/platform=macOS` for that.
-- **It may read any file but write only in its container**, so the saver carries its look inside the bundle.
+- **It may read any file but write only in its container.** So the app writes what to show into a small file next to its
+  settings, and the saver reads that at every start. Nothing has to be installed again for another look.
+- **The bundle has to name its executable** (`CFBundleExecutable`). Without it macOS guesses from the bundle's file name,
+  and a copy under another name was "not signed at all" and would not load.
 - **Views are left behind.** From macOS 14 on `stopAnimation` is often not called at the end, and each run makes
   new views ([ScreenSaverMinimal](https://github.com/AerialScreensaver/ScreenSaverMinimal) documents it). A view
   stops on the `com.apple.screensaver.willstop` notification, when a newer one takes its display, and when
-  there has been input in the last ten seconds.
-- **Glass Crests was too slow to move.** A still with seven layers at 3024×1964 took 120 ms of GPU time. With the
-  outlines worked out once per picture it takes 25 ms, and about one colour value in a million differs from before by
-  more than two steps of 1023. The moving picture also takes four samples only next to an outline, and comes to
-  5.4 ms.
+  someone has been using the Mac for half a minute.
+- **Drawing was too slow to move.** Two things changed that. Outlines depend on nothing but x, so they are worked out
+  once per picture and looked up. And the moving picture takes four samples only next to something sharp, one
+  elsewhere. GPU time for a picture at 3024×1964, M1 Pro at full speed:
+
+  | Family | Before | Now |
+  |---|---|---|
+  | Horizon Light | 150 ms | 14 ms |
+  | Ribbons & Ridges | 20 ms | 4 ms |
+  | Depth Gradient | 10 ms | 6 ms |
+  | Glass Crests | 18 ms | 6 ms |
+
+  Glass Crests had its tables by the time of the first column. Without them, a still of it took 120 ms and now takes 25.
+  Of the colour values in a still, about 5 in a million at most differ from before by more than two steps of 1023.
 - **A moving picture shows mistakes a still hides.** The first version averaged some edge pixels over the wrong number
   of samples. `testAtRestTheMovingPictureIsTheStill` compares both ways of drawing. And where curved glass magnified
   the thin line of a crest behind it, a red or green blot appeared in 13 of 100 moments of one look. While the
@@ -137,12 +149,13 @@ Seen on macOS 27.3.1.
   after 600 to 900 ms. The saver now puts the still wallpaper into the same screen update that shows the view
   (`presentsWithTransaction`), and it is there after 30 to 60 ms. `SaverHost` films this for the gate.
 - **The end can be smooth with public API.** `loginwindow` posts `com.apple.screensaver.willstop`, and 16 ms later
-  `WallpaperAgent` logs its change from idle to default. The app draws the same movement in a window between the wallpaper and the desktop icons
-  and lets it settle in five seconds. Its first picture took 21 to 32 ms. Both follow `CACurrentMediaTime`, which is
+  `WallpaperAgent` logs its change from idle to default. The app draws the same movement in a window between the
+  wallpaper and the desktop icons and lets it settle in five seconds. In real runs its first picture came after 20 to
+  57 ms, and macOS removed the screen saver after 300 to 370 ms. Both follow `CACurrentMediaTime`, which is
   the same in every process, so nothing but the start time has to be passed on. A sandboxed process may post a
   distributed notification with a text, but not with a dictionary.
 - **In a real run macOS starts an old view first and a new one half a second later**, calls `startAnimation`
-  twice, and reports the window as not visible all the time (`occlusionState`), so that cannot be used to stop drawing.
+  twice, and always reports the window as not visible (`occlusionState`), so that cannot be used to stop drawing.
 - **macOS counts the screen as locked during every real screen saver**, also when no password is due. Then
   `com.apple.screenIsUnlocked` follows `willstop` within 15 ms. Only an unlock that comes later means that the lock screen was
   there. It shows the still wallpaper, so the app then starts a short wave from rest. A run from the Preview button is

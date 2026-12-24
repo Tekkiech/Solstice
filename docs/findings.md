@@ -109,6 +109,17 @@ embedded file in its dependency output, so editing a shader rebuilds it.
   can check which axis a control follows. It found that a `DragGesture(minimumDistance: 1)` anchored at the
   first event trails the pointer by that event's travel. Anchor at `startLocation`. `NSEvent.modifierFlags`
   reads the real keyboard, so Option is covered by unit tests on `DragScale` instead.
+- **An app can move into the Dock and out again** with `setActivationPolicy`. macOS hands over the menu bar when an app becomes
+  active. One that is active already, because someone opened it again from Applications, keeps the menus of the app before.
+  Activating later, `deactivate` and hiding the menu bar for a moment did not help. `NSApp.hide`, then activating on
+  `didResignActive`, did, in 60 ms. After the last window closes, macOS gives the keyboard back by itself.
+- **`NSApp.isActive` is true while only the panel of a `MenuBarExtra` is open.** `NSRunningApplication.current.isActive` is
+  not, and that is what macOS goes by.
+- **The panel of a `MenuBarExtra` has to be closed with `dismiss`.** After `NSWindow.close` SwiftUI takes it for open, and the
+  next click on the icon does nothing. `onExitCommand` hears Esc only while a control has the focus. A button with
+  `.keyboardShortcut(.cancelAction)` always does.
+- **A `MenuBarExtra` ignores `performClick` and mouse events sent to its button.** Accessibility's press works, so
+  `scripts/panel-walk.swift` uses that.
 - **A `UserDefaults` suite becomes a file as soon as anything is written or removed**, and
   `removePersistentDomain` leaves an empty one behind. Test runs only read theirs.
 

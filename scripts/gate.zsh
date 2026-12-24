@@ -229,7 +229,7 @@ check_saver() { # how the screen saver starts and what it leaves behind, in a sa
 }
 check_installer() { # "Use as Screen Saver" and "Remove", into a folder of its own
   local folder=$T/$ME/savers copy before
-  copy="$folder/Solstice dev.saver"
+  copy="$folder/$(defaults read $APP/Contents/Info.plist CFBundleDisplayName).saver"
   run --saver-dir $folder; wait_log 'gpu .* ready=' 10; stop
   [[ ! -e $folder ]]; result "installer: does nothing unasked" $?
   run --saver-dir $folder --test-use-saver; check "installer: installs" wait_log 'saver: installed family=horizon' 10; stop
@@ -243,6 +243,21 @@ check_installer() { # "Use as Screen Saver" and "Remove", into a folder of its o
   diff -rq $SAVER "$copy" >/dev/null; result "installer: completely" $?
   run --saver-dir $folder --test-remove-saver; check "installer: removes it" wait_log 'saver: removed' 10; stop
   [[ -z $(ls -A $folder) && ! -e "$T/$ME/support/Screen Saver.conf" ]]; result "installer: leaves nothing behind" $?
+}
+check_studio() { # in the Dock while it is open, and an ordinary window. Takes the keyboard only if nobody is using the Mac
+  run --test-studio; wait $PID; result "studio: runs" $?
+  check "studio: in the Dock while it is open, and others may cover it" has 'studio: open dock=true window=true level=0 '
+  check "studio: menus" eval 'has "menu File: Export Wallpaper ⌘E, Close ⌘W" && has "menu View: Look ⌘1, .*General ⌘6$" && has "menu Help: Solstice Help$"'
+  check "studio: out of the Dock when it is closed" has 'studio: closed dock=false window=false'
+  if has 'someone is using the Mac'; then result "studio: found again" 0 "NOT TESTED, the Mac is in use"
+  else check "studio: found again, closed or minimised, with its own menus" eval 'has "studio: opened again dock=true window=true .*menubar=true hidden=false" && has "studio: back from the Dock dock=true window=true"'; fi
+}
+check_panel() { # the icon, the panel and the studio, used as a person does
+  local -a a=("${(@0)$(flags)}"); local walk
+  open -n -g $APP --args "${(@)a:#}"; wait_log 'gpu .* ready=' 10; PID=$(value 'pid=([0-9]+)'); echo $PID >> $T/pids; sleep 0.5
+  walk=$(swift scripts/panel-walk.swift $PID 2>&1); kill -TERM $PID
+  if [[ $walk == "NOT ALLOWED" ]]; then result "panel: used like a person does" 0 "NOT TESTED, this terminal has no Accessibility permission"
+  else print -r -- "$walk" | sed -E 's/^(PASS|FAIL)  /&panel: /' >> $T/results/$ME; [[ $walk == *PASS* ]] || result "panel: the walk ran" 1 "${walk[1,160]}"; fi
 }
 check_snapshots() {
   local file blank=() colours
@@ -266,6 +281,8 @@ memory
 wave sleep cycles drags installer
 wave handover_fast handover_slow
 wave saver
+wave studio
+wave panel
 wave snapshots
 
 use untouched

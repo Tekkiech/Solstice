@@ -31,7 +31,7 @@ Solstice is free and only distributed here, so Apple has not notarised it. macOS
    ```sh
    xattr -dr com.apple.quarantine /Applications/Solstice.app
    ```
-4. A half sun over a wave appears in the menu bar. That is Solstice. It has no Dock icon.
+4. A half sun over a wave appears in the menu bar. That is Solstice. It has no Dock icon until you open the Studio.
 
 ### Updates
 
@@ -48,7 +48,7 @@ Click the half sun in the menu bar. The panel has a preview, the four families, 
 
 Drag along the coloured strip to see the scene at another time of day. The small sun and moon below it mark the pictures used for Light and Dark. **New Shapes** draws the scene with another seed.
 
-**Open Studio…** opens a window with everything else. The slider beside the large preview moves the horizon up and down. Next to it are six pages.
+**Open Studio…** opens a window with everything else. Solstice stays in the Dock while it is open, so you can find it again behind other windows. The slider beside the large preview moves the horizon up and down. Next to it are six pages.
 
 - **Look.** Shape and colour.
 - **Light.** The path of the sun, the times of the Light and the Dark picture, and your latitude.

@@ -28,6 +28,11 @@ have installed is not touched. The last section puts everything back.
 - [ ] Click **Ribbons**, **Depth** and **Crests**. The picture changes at once.
 - [ ] Put a bright window in the top right corner of the screen and open the panel over it. Do the same with a
   dark one. The text stays readable. Repeat in the other appearance (System Settings › Appearance).
+- [ ] Click the half sun, then **Open Studio…**. The panel closes, the Studio opens and Solstice appears in the Dock. Click a
+  window of another app and move it over the Studio. It covers it. Click Solstice in the Dock and the Studio is in front again.
+- [ ] Minimise the Studio with the yellow button and get it back with a click on Solstice in the Dock. Close it with the red button.
+  The Dock icon goes away and the half sun stays.
+- [ ] Click the half sun and press Esc. The panel closes. One click on the half sun opens it again.
 
 ## 2. Drag along each axis
 

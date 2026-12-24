@@ -129,7 +129,18 @@ Seen on macOS 27.3.1.
   more than two steps of 1023. The moving picture also takes four samples only next to an outline, and comes to
   5.4 ms.
 - **A moving picture shows mistakes a still hides.** The first version averaged some edge pixels over the wrong number
-  of samples. `testAtRestTheMovingPictureIsTheStill` compares both ways of drawing.
+  of samples. `testAtRestTheMovingPictureIsTheStill` compares both ways of drawing. And where curved glass magnified
+  the thin line of a crest behind it, a red or green blot appeared in 13 of 100 moments of one look. While the
+  picture moves, such lines now fade.
+- **The end can be smooth with public API.** `loginwindow` posts `com.apple.screensaver.willstop`, and 16 ms later
+  `WallpaperAgent` logs its change from idle to default. The app draws the same movement in a window between the wallpaper and the desktop icons
+  and lets it settle in five seconds. Its first picture took 21 to 32 ms. Both follow `CACurrentMediaTime`, which is
+  the same in every process, so nothing but the start time has to be passed on. A sandboxed process may post a
+  distributed notification with a text, but not with a dictionary.
+- **In a real run macOS starts an old view first and a new one half a second later**, calls `startAnimation`
+  twice, and reports the window as not visible all the time (`occlusionState`), so that cannot be used to stop drawing.
+- **The lock screen cannot take part.** If macOS asks for a password after the screen saver, it shows the still
+  wallpaper, and the app starts a short wave after unlocking.
 
 ## Release
 

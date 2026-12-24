@@ -19,7 +19,10 @@ public struct Moment: Hashable, Sendable {
     public let look: Look
     public let hour: Double
     public let sun: SunPosition
-    /// Seconds the picture has been moving. At 0 it is the still that an export saves.
+    /// How much the picture moves: 0 is the still that an export saves, 1 full movement.
+    public var life = 0.0
+    /// The clock the movement follows, in seconds, and how long it has been moving.
+    public var clock = 0.0
     public var moving = 0.0
     /// The sun crosses the picture from the side it rises on.
     private let mirrored: Bool
@@ -33,6 +36,13 @@ public struct Moment: Hashable, Sendable {
 
     /// 0 at sunrise, 1 at sunset, 0.5 at noon and midnight, with no jump anywhere.
     private var evening: Double { 0.5 + 0.5 * sin((hour - 12) * 15 * .pi / 180) }
+
+    /// The same moment, `now` seconds on the clock into a movement.
+    public func moving(_ motion: Motion, at now: Double) -> Moment {
+        var moment = self
+        (moment.life, moment.clock, moment.moving) = (motion.life(at: now), now, max(now - motion.began, 0))
+        return moment
+    }
 
     var palette: Palette { Palette.at(altitude: sun.altitude, evening: evening, look: look) }
 
@@ -68,8 +78,9 @@ public struct Moment: Hashable, Sendable {
         scene.samples = UInt32(samples)
         scene.drift = Float(moving)
         // Whole turns are left out here, in double precision: after hours a float would move in steps.
-        scene.sway = SIMD2(Float((moving / 17).truncatingRemainder(dividingBy: 1) * 2 * .pi),
-                           Float((moving / 29).truncatingRemainder(dividingBy: 1) * 2 * .pi))
+        scene.sway = SIMD2(Float((clock / 17).truncatingRemainder(dividingBy: 1) * 2 * .pi),
+                           Float((clock / 29).truncatingRemainder(dividingBy: 1) * 2 * .pi))
+        scene.life = Float(life)
         return scene
     }
 

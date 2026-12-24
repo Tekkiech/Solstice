@@ -97,7 +97,7 @@ static float3 field(float2 p, constant HGScene &s, Table table) {
 struct Crests {
     /// A view on its way through the glass, front to back: where it looks by now, the light it has picked up,
     /// and how much of what lies behind still comes through.
-    struct View { float2 p; float3 added; float3 through; bool sharp; };
+    struct View { float2 p; float3 added; float3 through; float bent; bool sharp; };
 
     /// What is the same for every crest a sample passes.
     struct Lamp { float3 toSun; float3 halfway; float3 glass; float3 sky; float3 flat; };
@@ -138,6 +138,9 @@ struct Crests {
         // The edge line is bright near the sun and fades along the crest.
         float close = 0.22 + 0.78 * exp(-pow((v.p.x - s.sun.x) / 0.62, 2.0));
         float line = exp(-pow((d - 0.0016) / max(0.0012, pixel), 2.0)) * close;
+        // Seen through a rounded edge the line can be magnified into a blot, in one colour before the others. A still
+        // hardly ever hits that, a movement passes through it again and again.
+        line *= 1 - s.life * smoothstep(0.02, 0.30, v.bent);
         float inner = exp(-pow((u - 0.42) / 0.20, 2.0));
         v.added += v.through * (lamp.sky * fresnel * 0.55 + lamp.glass * (0.62 * line * (0.25 + 0.75 * facing)
                                 + 0.30 * gloss * s.glowStrength + 0.075 * inner * facing));
@@ -146,6 +149,7 @@ struct Crests {
         v.through *= (1 - fresnel) * mix(float3(1), tint, mix(0.14, 0.42, u)) * mix(0.98, 0.86, u);
         // Bend the view: the rounded edge shows what lies further inside.
         v.p -= outward * steep * round * bend;
+        v.bent += steep * bend;
         return true;
     }
 
@@ -158,7 +162,7 @@ struct Crests {
         lamp.sky = colourAt(SKY, table);
         lamp.flat = lamp.sky * 0.04 * 0.55 + lamp.glass * 0.30 * pow(lamp.halfway.z, 90.0) * s.glowStrength;
 
-        View view = {p, float3(0), float3(1), false};
+        View view = {p, float3(0), float3(1), 0, false};
         int i = int(s.layers) - 1;
         while (i >= 0 && pass(view, i, 0, pixel, lamp, s, table)) i--;
         float3 light;

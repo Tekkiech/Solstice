@@ -30,6 +30,8 @@ struct LaunchOptions: Sendable {
     var snapshots: URL?
     /// Drag the custom controls with synthetic mouse events, log the values, then quit.
     var testDrags = false
+    /// Play the takeover from the screen saver behind the wallpaper, save pictures of it here, then quit.
+    var testHandover: URL?
 
     // Faults and fakes.
     var failFrame: Int?
@@ -71,6 +73,7 @@ struct LaunchOptions: Sendable {
             case "--quit-after-export": quitAfterExport = true
             case "--snapshots": snapshots = folder(value())
             case "--test-drags": testDrags = true
+            case "--test-handover": testHandover = folder(value())
             case "--test-fail-frame": failFrame = whole()
             case "--test-cancel-after": cancelAfter = number()
             case "--test-sleep-after": sleepAfter = number()

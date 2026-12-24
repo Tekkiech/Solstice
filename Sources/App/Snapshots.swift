@@ -135,7 +135,7 @@ enum Snapshots {
         try data.write(to: file)
     }
 
-    private static func capture(_ window: NSWindow) async throws -> CGImage {
+    static func capture(_ window: NSWindow) async throws -> CGImage {
         let number = CGWindowID(window.windowNumber)
         guard let own = try await SCShareableContent.currentProcess.windows.first(where: { $0.windowID == number }) else { throw CocoaError(.fileNoSuchFile) }
         let filter = SCContentFilter(desktopIndependentWindow: own)

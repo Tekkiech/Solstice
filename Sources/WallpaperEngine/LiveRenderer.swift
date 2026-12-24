@@ -29,6 +29,20 @@ public final class LiveRenderer {
         scratch = try tables.map { tables in try (0..<3).map { _ in try tables.buffer() } } ?? []
     }
 
+    /// Gets a layer ready to be drawn on. More than six million pixels would cost power without showing: the picture is
+    /// soft, and it moves.
+    public func set(up layer: CAMetalLayer, points: CGSize, scale: CGFloat) {
+        let fit = scale * min(1, (6_000_000 / (points.width * points.height * scale * scale)).squareRoot())
+        let size = CGSize(width: (points.width * fit).rounded(), height: (points.height * fit).rounded())
+        guard layer.device == nil || layer.drawableSize != size else { return }
+        layer.device = device
+        layer.pixelFormat = .bgr10a2Unorm
+        layer.colorspace = CGColorSpace(name: CGColorSpace.displayP3)
+        layer.framebufferOnly = false  // the shaders write to it directly
+        layer.isOpaque = true
+        layer.drawableSize = size
+    }
+
     /// Fills a texture and shows it if it belongs to a display's layer. Returns at once. `done` is called on another
     /// thread with the time the GPU spent, in seconds. No more than three pictures may be on their way.
     public func draw(_ moment: Moment, samples: Int, into texture: MTLTexture, show drawable: CAMetalDrawable? = nil,

@@ -192,6 +192,14 @@ check_drags() {
   has 'drags done passed=[0-9]+ failed=0'; result "drags: every control follows its own axis" $? "$(value 'passed=([0-9]+)') checks"
   grep 'drag FAILED' $LOG | cut -c26- >> $T/results/$ME
 }
+check_handover() { # from the screen saver to the desktop, played behind the wallpaper
+  print 'family=crests' > $T/$ME/support/HorizonGlass.conf  # the only family that is fast enough to move so far
+  run --test-handover $T/handover; wait $PID; result "handover: runs" $?
+  has 'handover: first picture after [0-9]{1,2} ms'; result "handover: first picture at once" $? "$(value 'first picture after ([0-9]+)') ms"
+  has 'handover: at rest pictures=[0-9]{3}'; result "handover: moves, then comes to rest" $? "$(value 'at rest pictures=([0-9]+)') pictures"
+  has 'handover: test over windows=0 visible=false'; result "handover: leaves no window" $?
+  [[ -s $T/handover/handover-rest.png ]] && ! cmp -s $T/handover/handover-start.png $T/handover/handover-rest.png; result "handover: start and rest differ" $?
+}
 check_snapshots() {
   local file blank=() colours
   run --snapshots $T/pictures --hour 17.6; wait $PID; result "snapshots: runs" $?
@@ -212,6 +220,7 @@ wave memory24 cancel failure readonly refused
 wave memory8 sigterm crash full
 memory
 wave sleep cycles drags
+wave handover
 wave snapshots
 
 use untouched

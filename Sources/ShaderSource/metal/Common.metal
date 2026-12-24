@@ -86,10 +86,10 @@ static float aspect(constant HGScene &s) { return s.imageSize.x / s.imageSize.y;
 
 // MARK: Movement
 
-/// A slow swing that starts at 0 and does not repeat, because its two parts never come round together.
-/// `i` sets neighbours apart, so they follow one another.
+/// A slow swing around the still picture. It does not repeat, because its two parts never come round
+/// together. `i` sets neighbours apart, so they follow one another.
 static float sway(float i, constant HGScene &s) {
-    return 0.62 * (sin(s.sway.x + i) - sin(i)) + 0.38 * (sin(s.sway.y + 1.7 * i) - sin(1.7 * i));
+    return s.life * (0.62 * sin(s.sway.x + i) + 0.38 * sin(s.sway.y + 1.7 * i));
 }
 
 /// Values worked out once per picture. Only Glass Crests uses them.

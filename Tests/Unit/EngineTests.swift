@@ -77,6 +77,28 @@ final class SolarCurveTests: XCTestCase {
     }
 }
 
+final class MotionTests: XCTestCase {
+    func testWakesAndSettlesWithoutAJolt() {
+        let motion = Motion(began: 10, ended: 40)
+        XCTAssertEqual(motion.life(at: 10), 0)
+        XCTAssertEqual(motion.life(at: 30), 1)
+        XCTAssertEqual(motion.life(at: 40), 1)
+        XCTAssertEqual(motion.life(at: 40 + Motion.settling), 0)
+        XCTAssertFalse(motion.isAtRest(at: 44))
+        XCTAssertTrue(motion.isAtRest(at: 40 + Motion.settling))
+        // Told to stop before it was fully awake: it goes back from where it was.
+        let short = Motion(began: 10, ended: 13)
+        XCTAssertEqual(short.life(at: 13), Motion(began: 10).life(at: 13))
+        for motion in [motion, short] {
+            var last = 0.0
+            for now in stride(from: 10.0, through: 50, by: 1.0 / 60) {
+                XCTAssertLessThan(abs(motion.life(at: now) - last), 0.007, "at \(now)")
+                last = motion.life(at: now)
+            }
+        }
+    }
+}
+
 final class PaletteTests: XCTestCase {
     func testColoursFitDisplayP3() {
         for family in Family.allCases {
@@ -184,12 +206,11 @@ final class RendererTests: XCTestCase {
     }
 
     /// What the screen saver draws after `moving` seconds, as the values a still has.
-    private func livePixels(_ live: LiveRenderer, _ look: Look, _ size: PixelSize, moving: Double = 0) throws -> [UInt32] {
+    private func livePixels(_ live: LiveRenderer, _ look: Look, _ size: PixelSize, _ motion: Motion = Motion(began: 0), at now: Double = 0) throws -> [UInt32] {
         let description = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgr10a2Unorm, width: size.width, height: size.height, mipmapped: false)
         (description.usage, description.storageMode) = (.shaderWrite, .shared)
         let texture = try XCTUnwrap(live.device.makeTexture(descriptor: description)), drawn = expectation(description: "drawn")
-        var moment = Moment(look: look, curve: SolarCurve(latitude: 45), hour: 17.6)
-        moment.moving = moving
+        let moment = Moment(look: look, curve: SolarCurve(latitude: 45), hour: 17.6).moving(motion, at: now)
         try live.draw(moment, samples: 4, into: texture) { _ in drawn.fulfill() }
         wait(for: [drawn], timeout: 10)
         var out = [UInt32](repeating: 0, count: size.pixels)
@@ -227,9 +248,10 @@ final class RendererTests: XCTestCase {
             var look = Look()
             look.family = family
             let live = try LiveRenderer(family)
-            var last = try livePixels(live, look, size, moving: 100), changes: [Double] = []
+            let motion = Motion(began: 0)
+            var last = try livePixels(live, look, size, motion, at: 100), changes: [Double] = []
             for i in 1...12 {
-                let next = try livePixels(live, look, size, moving: 100 + Double(i) / 60)
+                let next = try livePixels(live, look, size, motion, at: 100 + Double(i) / 60)
                 changes.append(zip(last, next).reduce(0.0) { $0 + Double(distance($1.0, $1.1)) } / Double(size.pixels))
                 last = next
             }
@@ -237,6 +259,16 @@ final class RendererTests: XCTestCase {
             XCTAssertGreaterThan(middle, 0.01, "\(family) stands still")
             XCTAssertLessThan(try XCTUnwrap(changes.max()), middle * 2 + 0.2, "\(family) jumps")
         }
+    }
+
+    /// The app takes over from the screen saver in the middle of the movement and ends at the still wallpaper.
+    func testItComesToRestAtTheStill() throws {
+        let size = PixelSize(320, 180), motion = Motion(began: 50, ended: 90)
+        var look = Look()
+        look.family = .crests
+        let live = try LiveRenderer(.crests), still = try livePixels(live, look, size)
+        XCTAssertNotEqual(try livePixels(live, look, size, motion, at: 90), still, "it is moving when it is told to stop")
+        XCTAssertEqual(try livePixels(live, look, size, motion, at: 90 + Motion.settling), still)
     }
 
     func testCancelStopsBetweenTiles() throws {

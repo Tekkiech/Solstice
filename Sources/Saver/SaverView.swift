@@ -9,12 +9,14 @@ import os
 /// (legacyScreenSaver) and makes one view per display, and one for the preview in System Settings.
 @objc(HorizonGlassSaverView)
 final class SaverView: ScreenSaverView {
-    /// More would cost power without showing: the picture is soft, and it moves.
-    private static let mostPixels = 6_000_000.0
     /// Read them with: log show --last 10m --predicate 'subsystem == "tech.tekkiech.horizonglass.saver"'
     private static let log = Logger(subsystem: "tech.tekkiech.horizonglass.saver", category: "saver")
     private static var made = 0
     private static let views = NSHashTable<SaverView>.weakObjects()
+    /// The movement of this run, the same for all displays.
+    private static var motion = Motion(began: 0, ended: 0)
+    /// The app listens to this (Handover.swift) and goes on with the same movement when macOS ends the screen saver.
+    private static let moving = Notification.Name("tech.tekkiech.horizonglass.saver.moving")
 
     private struct Work { var onTheWay = 0, pictures = 0, gpu = 0.0 }
 
@@ -35,13 +37,7 @@ final class SaverView: ScreenSaverView {
         super.init(frame: frame, isPreview: isPreview)
         animationTimeInterval = ProcessInfo.processInfo.isLowPowerModeEnabled ? 1 / 30 : 1 / 60
         do {
-            let live = try LiveRenderer(look.family)
-            picture.device = live.device
-            picture.pixelFormat = .bgr10a2Unorm
-            picture.colorspace = CGColorSpace(name: CGColorSpace.displayP3)
-            picture.framebufferOnly = false  // the shaders write to it directly
-            picture.isOpaque = true
-            self.live = live
+            live = try LiveRenderer(look.family)
         } catch {
             Self.log.error("\(self.number) cannot draw: \(error.localizedDescription, privacy: .public)")
         }
@@ -80,7 +76,17 @@ final class SaverView: ScreenSaverView {
     }
 
     @objc private func started() { if began == nil, window != nil, !rivals.contains(where: { $0.number > number }) { begin("didstart") } }
-    @objc private func ended() { halt("willstop") }
+    /// macOS fades the screen saver out over the desktop, where the app shows the same movement coming to rest.
+    /// So this one does the same for as long as it can still be seen.
+    @objc private func ended() {
+        guard began != nil else { return }
+        if small { return halt("willstop") }
+        if Self.motion.ended == nil { Self.motion.ended = CACurrentMediaTime() }
+        let run = Self.motion
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            MainActor.assumeIsolated { if Self.motion == run { self?.halt("willstop") } }
+        }
+    }
 
     /// The preview in System Settings. `isPreview` is not used: some versions of macOS always say true.
     private var small: Bool { bounds.width < 600 }
@@ -94,8 +100,15 @@ final class SaverView: ScreenSaverView {
     private func begin(_ why: String) {
         for view in rivals { view.halt("replaced") }
         Self.log.notice("\(self.number) begins: \(why, privacy: .public)")
-        began = CACurrentMediaTime()
-        reported = began!
+        let now = CACurrentMediaTime()
+        began = now
+        reported = now
+        if !small {
+            // macOS starts an old view first and a new one half a second later. Both belong to one run.
+            if Self.motion.ended != nil { Self.motion = Motion(began: now) }
+            // A sandboxed process may send a text, but no dictionary.
+            DistributedNotificationCenter.default().postNotificationName(Self.moving, object: String(Self.motion.began), userInfo: nil, deliverImmediately: true)
+        }
         work.withLock { ($0.pictures, $0.gpu) = (0, 0) }
     }
 
@@ -130,15 +143,11 @@ final class SaverView: ScreenSaverView {
         guard let live, let began, let window, bounds.width > 1 else { return }
         // Two pictures on the way are enough. Waiting for a third would only add delay.
         guard work.withLock({ $0.onTheWay < 2 }) else { return }
-        let scale = window.backingScaleFactor, pixels = bounds.width * bounds.height * scale * scale
-        let fit = scale * min(1, (Self.mostPixels / pixels).squareRoot())
-        let size = CGSize(width: (bounds.width * fit).rounded(), height: (bounds.height * fit).rounded())
-        if picture.drawableSize != size { picture.drawableSize = size }
+        live.set(up: picture, points: bounds.size, scale: window.backingScaleFactor)
         guard let drawable = picture.nextDrawable() else { return }
 
-        let seconds = CACurrentMediaTime() - began
-        var moment = Moment(look: look, curve: curve, hour: curve.hour(at: .now))
-        moment.moving = Self.movement(after: seconds)
+        let now = CACurrentMediaTime(), motion = small ? Motion(began: began) : Self.motion
+        let moment = Moment(look: look, curve: curve, hour: curve.hour(at: .now)).moving(motion, at: now)
         work.withLock { $0.onTheWay += 1 }
         do {
             try live.draw(moment, samples: WallpaperRenderer.samples, into: drawable.texture, show: drawable) { [work] gpu in
@@ -149,11 +158,8 @@ final class SaverView: ScreenSaverView {
             Self.log.error("\(self.number) picture failed: \(error.localizedDescription, privacy: .public)")
             halt("failed")
         }
-        if CACurrentMediaTime() - reported > 10 { check(after: seconds) }
+        if CACurrentMediaTime() - reported > 10 { check(after: now - began) }
     }
-
-    /// Starts from the still wallpaper and gathers speed over four seconds.
-    static func movement(after seconds: Double) -> Double { seconds < 4 ? seconds * seconds / 8 : seconds - 2 }
 
     override func draw(_ rect: NSRect) {}
     override var isOpaque: Bool { true }

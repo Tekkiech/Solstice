@@ -67,6 +67,11 @@ struct Options {
     /// `--look <file.conf>` reads a settings file or a preset; the other options are applied on top.
     var look: Look { look(string("look").map(readLook) ?? Look()) }
     var curve: SolarCurve { SolarCurve(latitude: double("latitude") ?? 45) }
+    /// `--clock <seconds>` shows the picture in full movement at that time.
+    func moment(_ look: Look, hour: Double) -> Moment {
+        let still = Moment(look: look, curve: curve, hour: double("hour") ?? hour)
+        return double("clock").map { still.moving(Motion(began: $0 - 1000), at: $0) } ?? still
+    }
 }
 
 func readLook(_ path: String) -> Look {
@@ -128,7 +133,7 @@ do {
     case "render":
         guard let out = options.plain.first else { fail("hgtool render <out.png> [--family f] [--hour h] [--size WxH] …") }
         let renderer = try WallpaperRenderer()
-        let moment = Moment(look: options.look, curve: options.curve, hour: options.double("hour") ?? 18)
+        let moment = options.moment(options.look, hour: 18)
         let (image, stats) = try renderer.image(moment, size: options.size("size", PixelSize(1600, 900)))
         writePNG(image, to: out)
         print(String(format: "%@ hour %.2f altitude %.1f: gpu %.1f ms, %d tiles, longest %.1f ms, setup %.0f ms", moment.look.family.rawValue,
@@ -142,8 +147,8 @@ do {
         let texture = live.device.makeTexture(descriptor: description)!, times = OSAllocatedUnfairLock(initialState: [Double]())
         let start = ContinuousClock.now
         for i in 0..<count {
-            var moment = Moment(look: options.look, curve: options.curve, hour: options.double("hour") ?? 10.5)
-            moment.moving = Double(i) / rate
+            let moment = Moment(look: options.look, curve: options.curve, hour: options.double("hour") ?? 10.5)
+                .moving(Motion(began: 0), at: 100 + Double(i) / rate)
             try live.draw(moment, samples: samples, into: texture) { seconds in times.withLock { $0.append(seconds) } }
             Thread.sleep(until: .now + max(Double(i + 1) / rate - start.duration(to: .now).seconds, 0))
         }
@@ -167,7 +172,7 @@ do {
         for (row, base) in rows.enumerated() {
             for (column, value) in values.enumerated() {
                 let varied = options.with(parts[0], value)
-                let moment = Moment(look: varied.look(base), curve: varied.curve, hour: varied.double("hour") ?? 18)
+                let moment = varied.moment(varied.look(base), hour: 18)
                 let image = try renderer.image(moment, size: cell).image
                 context.draw(image, in: CGRect(x: column * (cell.width + gap), y: (rows.count - 1 - row) * (cell.height + gap),
                                                width: cell.width, height: cell.height))

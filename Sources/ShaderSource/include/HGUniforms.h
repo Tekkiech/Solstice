@@ -46,7 +46,8 @@ typedef struct {
     hg_uint seed;
     hg_uint samples;       // per pixel, 1 to 8
     hg_float drift;        // seconds of movement, for what flows on: water and clouds
-    hg_float2 sway;        // the angles of two slow swings. All three are 0 in a still
+    hg_float2 sway;        // the angles of two slow swings
+    hg_float life;         // how much of the swings shows: 0 in a still
 } HGScene;
 
 // What Glass Crests works out once per picture and then only looks up (see Crests.metal). The tables reach
@@ -67,7 +68,7 @@ typedef struct {
 } HGTile;
 
 #ifndef __METAL_VERSION__
-_Static_assert(sizeof(HGScene) == 192, "HGScene must match the shader");
+_Static_assert(sizeof(HGScene) == 208, "HGScene must match the shader");
 _Static_assert(sizeof(HGTile) == 16, "HGTile must match the shader");
 #endif
 

@@ -64,6 +64,7 @@ final class AppController {
     @ObservationIgnored private let exportQueue = DispatchQueue(label: "tech.tekkiech.horizonglass.export", qos: .userInitiated)
     @ObservationIgnored private let exportGroup = DispatchGroup()
     @ObservationIgnored private var control: ExportControl?
+    @ObservationIgnored private let handover = Handover()
     @ObservationIgnored private var activity: NSObjectProtocol?
     @ObservationIgnored private var signalSources: [DispatchSourceSignal] = []
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
@@ -118,6 +119,7 @@ final class AppController {
         }
         sweep()
         watchSystem()
+        if options.supportFolder == nil { handover.watch() }  // test runs leave the desktop alone
         let updates = updates
         updates.start { [weak self] in self?.preferences.checksForUpdates ?? false }
     }
@@ -503,6 +505,9 @@ final class AppController {
 
     private func runLaunchTasks() {
         if options.rendersOnly { return Snapshots.run(self) }
+        if let folder = options.testHandover {
+            Task { await handover.test(look, pictures: folder); NSApp.terminate(nil) }
+        }
         if let cycles = options.cycles {
             cyclesLeft = cycles
             cycle()

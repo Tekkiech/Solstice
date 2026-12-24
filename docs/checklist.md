@@ -99,7 +99,7 @@ This changes your wallpaper. First open **System Settings › Wallpaper** and no
 ## 6. A folder macOS protects
 
 Picking a folder with **Choose…** counts as permission, so macOS should not ask then. To see the question, set
-the folder another way.
+the folder another way. `scripts/gate.zsh` checks what the app says after a refusal. The question itself needs you.
 
 - [ ] Quit HorizonGlass dev. Point it at the Desktop and forget any earlier answer:
   ```sh

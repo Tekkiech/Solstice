@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Proves with the real app that it follows its settings file, exports correct wallpapers in bounded memory,
-# leaves nothing behind when an export is cancelled, killed or fails, and draws every state of its interface.
+# leaves nothing behind when an export is cancelled, killed, refused or fails, and draws every state of its interface.
 #
 # Needs: a fresh Debug build of the app and hgtool. No permissions, no network. Takes about a minute.
 # Every instance gets folders and a preferences suite of its own. The last check proves that the user's own
@@ -155,6 +155,13 @@ check_readonly() {
   check "read-only folder: nothing left behind" empty
   stop
 }
+check_refused() { # a sandbox rule gives the app the same error as clicking Don't Allow
+  local -a a=("${(@0)$(flags --export --export-size 5k --frames 8)}")
+  sandbox-exec -p "(version 1)(allow default)(deny file* (subpath \"${OUT:A}\"))" $BIN "${(@)a:#}" >/dev/null 2>&1 & PID=$!; echo $PID >> $T/pids
+  check "refused folder: says so and where to allow it" wait_log 'export failed after .*macOS does not let HorizonGlass save in .*Files & Folders' 5
+  check "refused folder: nothing left behind" empty
+  stop; result "refused folder: still quits cleanly" $?
+}
 check_full() { # a real disk with 12 MB
   hdiutil create -quiet -size 12m -fs HFS+ -volname HorizonGlassGate $T/small.dmg && mkdir -p $T/small && hdiutil attach -quiet -nobrowse -mountpoint $T/small $T/small.dmg
   result "full disk: test disk" $?
@@ -188,7 +195,7 @@ check_drags() {
 check_snapshots() {
   local file blank=() colours
   run --snapshots $T/pictures --hour 17.6; wait $PID; result "snapshots: runs" $?
-  has 'snapshots done captured=23 drawn=0'; result "snapshots: every state captured, glass included" $? "$(value 'captured=([0-9]+)') pictures"
+  has 'snapshots done captured=25 drawn=0'; result "snapshots: every state captured, glass included" $? "$(value 'captured=([0-9]+)') pictures"
   for file in $T/pictures/*.png; do
     sips -Z 48 -s format bmp $file --out $T/$ME/x.bmp >/dev/null 2>&1
     colours=$(xxd -p -c 4 $T/$ME/x.bmp | sort -u | wc -l)
@@ -201,7 +208,7 @@ check_snapshots() {
 
 belongings > $T/before
 wave live solar appearance
-wave memory24 cancel failure readonly
+wave memory24 cancel failure readonly refused
 wave memory8 sigterm crash full
 memory
 wave sleep cycles drags

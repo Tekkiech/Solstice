@@ -38,6 +38,7 @@ enum Snapshots {
                 $0.notify("Export cancelled. Nothing was saved.")
                 $0.updates.available = .init(version: "9.9.9", page: URL(string: "https://example.com")!, zip: nil, checksum: nil)
             }),
+            ("refused", { $0.exportFailure = AppController.problem(PackError.notAllowed(folder: "~/Desktop")) }),
         ]
         for (appearance, look) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
             for (state, prepare) in states {

@@ -1,5 +1,5 @@
 // Uses the panel and the studio of a running copy the way a person does, and prints one line per step for the gate.
-//   swift scripts/panel-walk.swift <pid>
+//   swift scripts/panel-walk.swift <pid> [app to put in front before opening Solstice again]
 // Needs the Accessibility permission for the terminal. Presses only what belongs to that copy.
 import AppKit
 import ApplicationServices
@@ -22,25 +22,32 @@ var missing = false
 func press(_ element: AXUIElement?) { if let element { AXUIElementPerformAction(element, kAXPressAction as CFString) } else { missing = true } }
 func clickIcon() { press(get(app, "AXExtrasMenuBar").flatMap { get($0 as! AXUIElement, kAXChildrenAttribute) as? [AXUIElement] }?.first) }
 /// What a click in the Dock, or on the app in Applications, does.
-func openAgain() { NSWorkspace.shared.open(NSRunningApplication(processIdentifier: pid)!.bundleURL!) }
+func openAgain() {
+    if CommandLine.arguments.count > 2 {
+        NSWorkspace.shared.open(URL(fileURLWithPath: CommandLine.arguments[2]))
+        RunLoop.current.run(until: Date() + 0.6)
+    }
+    NSWorkspace.shared.open(NSRunningApplication(processIdentifier: pid)!.bundleURL!)
+}
 func pressEsc() { for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.postToPid(pid) } }
 
-/// Waits up to two seconds for the state, so a slow moment is no failure.
+func now() -> String {
+    let windows = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]).filter {
+        $0[kCGWindowOwnerPID as String] as? pid_t == pid && ($0[kCGWindowBounds as String] as! [String: Double])["Height"]! > 200
+    }.map { ($0[kCGWindowBounds as String] as! [String: Double])["Width"]! > 1000 ? "studio on layer \($0[kCGWindowLayer as String]!)" : "panel" }
+    let inDock = NSRunningApplication(processIdentifier: pid)?.activationPolicy == .regular
+    let menus = NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == pid
+    return ([inDock ? "Dock" : "no Dock", menus ? "own menus" : "other menus"] + windows).joined(separator: ", ")
+}
+
+/// Waits up to two seconds for the state, so a slow moment is no failure. Then it has to last, or another app took over.
 func step(_ what: String, _ wanted: String, _ action: () -> Void) {
     missing = false
     action()
-    var state = ""
     let end = Date() + 2
-    repeat {
-        RunLoop.current.run(until: Date() + 0.1)
-        let windows = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]).filter {
-            $0[kCGWindowOwnerPID as String] as? pid_t == pid && ($0[kCGWindowBounds as String] as! [String: Double])["Height"]! > 200
-        }.map { ($0[kCGWindowBounds as String] as! [String: Double])["Width"]! > 1000 ? "studio on layer \($0[kCGWindowLayer as String]!)" : "panel" }
-        let inDock = NSRunningApplication(processIdentifier: pid)?.activationPolicy == .regular
-        let menus = NSWorkspace.shared.menuBarOwningApplication?.processIdentifier == pid
-        state = ([inDock ? "Dock" : "no Dock", menus ? "own menus" : "other menus"] + windows).joined(separator: ", ")
-    } while state != wanted && Date() < end
-    RunLoop.current.run(until: Date() + 0.2)
+    repeat { RunLoop.current.run(until: Date() + 0.1) } while now() != wanted && Date() < end
+    RunLoop.current.run(until: Date() + 0.4)
+    let state = now()
     print("\(state == wanted ? "PASS" : "FAIL")  \(what)\(state == wanted ? "" : "  (\(state)\(missing ? ", NOTHING TO PRESS" : ""))")")
 }
 

@@ -22,10 +22,12 @@ final class StudioWindow: NSObject, NSWindowDelegate {
         // Asks macOS, because NSApp.isActive is also true while only the panel is open.
         if NSApp.activationPolicy() == .regular || !NSRunningApplication.current.isActive { return comeForward() }
         // macOS hands the menu bar to an app that becomes active. This one is already, because someone opened it again from
-        // Applications, and would be left with the menus of the app before. So it steps back first, for 60 ms as a rule.
+        // Applications, and would be left with the menus of the app before. So it steps back for a moment, and the Dock comes
+        // forward. Not NSApp.hide: that wakes the app before, which may push itself to the front again when it is awake.
         NotificationCenter.default.addObserver(self, selector: #selector(hasSteppedBack), name: NSApplication.didResignActiveNotification, object: nil)
         perform(#selector(comeForward), with: nil, afterDelay: 0.5)
-        NSApp.hide(nil)
+        NSApp.setActivationPolicy(.regular)
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.activate()
     }
 
     /// While this notification is on its way the app is not done with stepping back, and coming forward mostly fails. So it waits

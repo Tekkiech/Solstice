@@ -253,7 +253,10 @@ check_studio() { # in the Dock while it is open, and an ordinary window
 check_panel() { # the icon, the panel and the studio, used as a person does
   local -a a=("${(@0)$(flags)}"); local walk
   open -n -g $APP --args "${(@)a:#}"; wait_log 'gpu .* ready=' 10; PID=$(value 'pid=([0-9]+)'); echo $PID >> $T/pids; sleep 0.5
-  walk=$(swift scripts/panel-walk.swift $PID 2>&1); kill -TERM $PID
+  local slow=$T/Slow.app; mkdir -p $slow/Contents/MacOS; plutil -create xml1 $slow/Contents/Info.plist
+  plutil -insert CFBundleIdentifier -string tech.tekkiech.solstice.slow $slow/Contents/Info.plist; plutil -insert CFBundleExecutable -string slow $slow/Contents/Info.plist
+  swiftc scripts/slow-app.swift -o $slow/Contents/MacOS/slow 2>/dev/null; result "panel: has a slow app to put in front" $?
+  walk=$(swift scripts/panel-walk.swift $PID $slow 2>&1); kill -TERM $PID $(pgrep -f $slow/Contents/MacOS/slow) 2>/dev/null
   if [[ $walk == "NOT ALLOWED" ]]; then result "panel: used like a person does" 0 "NOT TESTED, this terminal has no Accessibility permission"
   else print -r -- "$walk" | sed -E 's/^(PASS|FAIL)  /&panel: /' >> $T/results/$ME; [[ $walk == *PASS* ]] || result "panel: the walk ran" 1 "${walk[1,160]}"; fi
 }

@@ -571,6 +571,9 @@ final class AppController {
         if let folder = options.testHandover {
             Task { await handover.test(look, pictures: folder); NSApp.terminate(nil) }
         }
+        if options.testStudio {
+            Task { await StudioWindow.shared.test(self); NSApp.terminate(nil) }
+        }
         if let cycles = options.cycles {
             cyclesLeft = cycles
             cycle()

@@ -3,6 +3,8 @@ import WallpaperConfig
 
 /// What opens from the menu bar: enough to choose a look, a time and export it. The rest is in the studio.
 struct PanelView: View {
+    /// Closes the panel. NSWindow.close would too, but then the next click on the icon does nothing.
+    @Environment(\.dismiss) private var dismiss
     @Bindable var controller: AppController
 
     static let width: CGFloat = 380
@@ -50,7 +52,8 @@ struct PanelView: View {
             controller.refreshPresets()
             controller.refreshLoginItem()
         }
-        .onExitCommand { NSApp.keyWindow?.close() }
+        // Esc. onExitCommand hears it only while a control has the focus.
+        .background { Button("") { dismiss() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
     }
 
     private var header: some View {
@@ -63,7 +66,7 @@ struct PanelView: View {
 
     private var footer: some View {
         HStack {
-            Button("Open Studio…") { StudioWindow.shared.show(controller) }.keyboardShortcut(",", modifiers: .command)
+            Button("Open Studio…") { dismiss(); StudioWindow.shared.show(controller) }.keyboardShortcut(",", modifiers: .command)
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q", modifiers: .command)
         }
@@ -74,6 +77,7 @@ struct PanelView: View {
 /// Loads a preset, or opens the studio to save and manage them.
 struct PresetMenu: View {
     let controller: AppController
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Menu {
@@ -83,7 +87,7 @@ struct PresetMenu: View {
                 }
             }
             Divider()
-            Button("Save or Manage Presets…") { StudioWindow.shared.show(controller, page: .presets) }
+            Button("Save or Manage Presets…") { dismiss(); StudioWindow.shared.show(controller, page: .presets) }
         } label: {
             Label(controller.activePreset ?? "Presets", systemImage: "square.stack").lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity)
         }

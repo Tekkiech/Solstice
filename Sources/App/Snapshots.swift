@@ -20,13 +20,14 @@ enum Snapshots {
         }
     }
 
+    /// Whether nobody has touched the Mac for a while. Becoming active takes the keyboard, so tests only do it then.
+    static var nobodyIsHere: Bool { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) > 30 }
+
     private static func write(_ controller: AppController, to folder: URL) async {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let started = ContinuousClock.now
-        // Controls look different in an app that is not active. Becoming active takes the keyboard, so only
-        // do that when nobody has touched the Mac for a while.
-        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
-        if idle > 30 { NSApp.activate(ignoringOtherApps: true) }
+        // Controls look different in an app that is not active.
+        if nobodyIsHere { NSApp.activate(ignoringOtherApps: true) }
         await waitForPictures(controller)
         let states: [(String, (AppController) -> Void)] = [
             ("ready", { _ in }),

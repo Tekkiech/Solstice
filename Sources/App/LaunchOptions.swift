@@ -35,6 +35,8 @@ struct LaunchOptions: Sendable {
     var testDrags = false
     /// Play the takeover from the screen saver behind the wallpaper, save pictures of it here, then quit.
     var testHandover: URL?
+    /// Open and close the studio, log what becomes of the Dock icon and the menus, then quit.
+    var testStudio = false
     /// Click "Use as Screen Saver" or "Remove". Only with a folder of their own.
     var testUseSaver = false, testRemoveSaver = false
 
@@ -79,6 +81,7 @@ struct LaunchOptions: Sendable {
             case "--quit-after-export": quitAfterExport = true
             case "--snapshots": snapshots = folder(value())
             case "--test-drags": testDrags = true
+            case "--test-studio": testStudio = true
             case "--test-handover": testHandover = folder(value())
             case "--test-use-saver": testUseSaver = true
             case "--test-remove-saver": testRemoveSaver = true

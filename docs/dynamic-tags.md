@@ -63,6 +63,12 @@ location." if it may use the location, and "This wallpaper changes throughout th
 (`WallpaperImageExtension.appex/Contents/Resources/Localizable.loctable`, macOS 27.3.1). The extension has
 the location entitlement. How it picks a picture without a location is not documented and was not tested.
 
+With a location it goes by the height of the real sun, not by the clock. Seen on macOS 27.3.1 in late
+December: at 10:40, with the sun about 12.5° up, a wallpaper of 16 pictures showed the one for 7° in the
+morning, which belongs to 6:46 on the day the wallpaper is drawn for. By the clock it would have been the
+one for 10:30, at 35°. The next picture was for 18°. So in winter a wallpaper is darker than its hours suggest,
+and the brightest pictures may not appear at all.
+
 The same file has the names of the options in System Settings: Dynamic, Automatic, Light (Still) and
 Dark (Still).
 

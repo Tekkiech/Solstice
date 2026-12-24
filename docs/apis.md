@@ -46,4 +46,6 @@ The dynamic tags themselves are **not in any header**. See `dynamic-tags.md`.
 | `ProcessInfo.beginActivity(options:reason:)` | `Foundation.framework/Headers/NSProcessInfo.h:409` | 10.9 | No App Nap or idle sleep during an export |
 | `glassEffect`, `.glassProminent`, `safeAreaBar`, `scrollEdgeEffectStyle` | SwiftUI interface | **26.0** | Liquid Glass, always behind `#available` |
 | `SCShareableContent.currentProcess`, `SCScreenshotManager.captureImage` | `ScreenCaptureKit.framework/Headers/SCShareableContent.h:159`, `SCScreenshotManager.h:153` | **14.4**, 14.0 | Pictures of the app's own windows for `--snapshots`, without a permission |
+| `ScreenSaverView` | `ScreenSaver.framework/Headers/ScreenSaverView.h:33` | 10.0 | The moving wallpaper |
+| `CAMetalLayer` | `QuartzCore.framework/Headers/CAMetalLayer.h:54` | 10.11 | What the saver draws on |
 | `onGeometryChange(for:of:action:)` with one new value | SwiftUICore interface | 13.0 | Measured panel height. The form with old and new values needs 15.0 |

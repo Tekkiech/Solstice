@@ -25,7 +25,7 @@ T=$(mktemp -d); mkdir $T/results; : > $T/pids
 BEGAN=$EPOCHREALTIME
 
 [[ -x $BIN && -x $TOOL ]] || { echo "No Debug build. Run: xcodegen && xcodebuild -scheme HorizonGlass -configuration Debug -derivedDataPath build/DerivedData build"; exit 2; }
-NEWER=$(find Sources Resources Tools project.yml xcconfig -newer $BIN -type f ! -name Info.plist | head -1)
+NEWER=$(find Sources Resources Tools project.yml xcconfig -newer $BIN -type f ! -name Info.plist ! -path 'Sources/Saver/*' | head -1)
 [[ -n $NEWER ]] && { echo "The build is older than $NEWER. Build first."; exit 2; }
 
 cleanup() {

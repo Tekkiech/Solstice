@@ -112,6 +112,25 @@ embedded file in its dependency output, so editing a shader rebuilds it.
 - **A `UserDefaults` suite becomes a file as soon as anything is written or removed**, and
   `removePersistentDomain` leaves an empty one behind. Test runs only read theirs.
 
+## Screen saver
+
+Seen on macOS 27.3.1.
+
+- **macOS's process for outside screen savers is arm64e** (`legacyScreenSaver`, no plain arm64 slice). A
+  sandboxed arm64e test program with the same entitlements refused an arm64 bundle and loaded one with both, so
+  the saver is built for both. `xcodebuild` needs `-destination generic/platform=macOS` for that.
+- **It may read any file but write only in its container**, so the saver carries its look inside the bundle.
+- **Views are left behind.** From macOS 14 on `stopAnimation` is often not called at the end, and each run makes
+  new views ([ScreenSaverMinimal](https://github.com/AerialScreensaver/ScreenSaverMinimal) documents it). A view
+  stops on the `com.apple.screensaver.willstop` notification, when a newer one takes its display, and when
+  there has been input in the last ten seconds.
+- **Glass Crests was too slow to move.** A still with seven layers at 3024×1964 took 120 ms of GPU time. With the
+  outlines worked out once per picture it takes 25 ms, and about one colour value in a million differs from before by
+  more than two steps of 1023. The moving picture also takes four samples only next to an outline, and comes to
+  5.4 ms.
+- **A moving picture shows mistakes a still hides.** The first version averaged some edge pixels over the wrong number
+  of samples. `testAtRestTheMovingPictureIsTheStill` compares both ways of drawing.
+
 ## Release
 
 - **A virtual Mac may have no working HEIC encoder.** GitHub's runners listed one that refused every picture

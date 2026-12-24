@@ -30,8 +30,7 @@ final class SolarCurveTests: XCTestCase {
         XCTAssertEqual(day.upperBound - day.lowerBound, 16.4, accuracy: 0.3)
     }
 
-    /// Matches what macOS did on 24 December 2026 at 10:40 in London: it showed the wallpaper's picture for 6:46,
-    /// with the sun 7 degrees up, not the one for 10:30.
+    /// In late December macOS showed, at 10:40, the picture for 6:46 with the sun 7 degrees up, not the one for 10:30.
     func testTheRealSunDecides() throws {
         let curve = SolarCurve(latitude: 52)
         for hour in [0.5, 6.0, 9.25, 11.9, 12.1, 17.6, 23] { XCTAssertEqual(curve.hour(matching: curve.sun(at: hour)), hour, accuracy: 0.01) }

@@ -69,8 +69,10 @@ belongings() {
   done
   ls $home/Preferences | grep -i solstice
   for dir in tech.tekkiech.solstice{,.dev}; do defaults export $dir - 2>/dev/null | shasum; done
-  shasum $home/"Application Support/com.apple.wallpaper/Store/Index.plist" 2>/dev/null
+  echo "wallpaper and screen saver $(chosen $home/"Application Support/com.apple.wallpaper/Store/Index.plist")"
 }
+# Without the times of last use. macOS renews those whenever someone switches to another desktop.
+chosen() { plutil -convert xml1 -o - $1 2>/dev/null | sed '/<key>LastUse</{N;d;}' | shasum; }
 
 # --- Checks
 

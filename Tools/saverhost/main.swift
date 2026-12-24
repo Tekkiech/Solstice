@@ -25,6 +25,11 @@ let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buff
 window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 10); window.ignoresMouseEvents = true
 window.backgroundColor = NSColor(red: 0, green: 1, blue: 0, alpha: 1); window.contentView = NSView(frame: NSRect(origin: .zero, size: frame.size)); window.orderBack(nil)
 let film = Film()
+func footprint() -> Double {
+    var info = task_vm_info_data_t(), count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+    _ = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) } }
+    return Double(info.phys_footprint) / 1e6
+}
 @MainActor func play() async throws {
     let content = try await SCShareableContent.currentProcess
     let w = content.windows.first { $0.windowID == CGWindowID(window.windowNumber) }!
@@ -32,7 +37,7 @@ let film = Film()
     c.minimumFrameInterval = CMTime(value: 1, timescale: 120)
     let stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: w), configuration: c, delegate: nil)
     try stream.addStreamOutput(film, type: .screen, sampleHandlerQueue: DispatchQueue(label: "film")); try await stream.startCapture()
-    let early = type.init(frame: NSRect(origin: .zero, size: frame.size), isPreview: false)!; _ = early
+    let early = type.init(frame: NSRect(origin: .zero, size: frame.size), isPreview: false)!
     try await Task.sleep(for: .seconds(0.4))
     let made = CACurrentMediaTime(), view = type.init(frame: NSRect(origin: .zero, size: frame.size), isPreview: false)!
     window.contentView!.addSubview(view)
@@ -40,7 +45,23 @@ let film = Film()
     try await Task.sleep(for: .seconds(0.8)); view.stopAnimation(); try await stream.stopCapture()
     var line = "", last: Character = " "
     for (t, k) in film.seen where k != last { line += String(format: "%@ from %+.0f ms   ", String(k), (t - made) * 1000); last = k }
-    print(line, "(\(film.seen.count) pictures)"); exit(0)
+    print(line, "(\(film.seen.count) pictures)")
+
+    // macOS keeps the view of every run. More runs must not need more memory.
+    var kept = [early, view]
+    view.removeFromSuperview()
+    try await Task.sleep(for: .seconds(2.6))
+    let one = footprint()
+    for _ in 0..<5 {
+        let next = type.init(frame: NSRect(origin: .zero, size: frame.size), isPreview: false)!
+        kept.append(next)
+        window.contentView!.addSubview(next); next.startAnimation(); try await Task.sleep(for: .seconds(0.3))
+        next.stopAnimation(); next.removeFromSuperview()
+    }
+    let most = footprint()
+    try await Task.sleep(for: .seconds(2.6))
+    print(String(format: "memory %.0f MB after one run, %.0f MB after six, %.0f MB while they ran (%d views kept)", one, footprint(), most, kept.count))
+    exit(0)
 }
 Task { @MainActor in
     do { try await play() } catch { print("failed: \(error)"); exit(1) }

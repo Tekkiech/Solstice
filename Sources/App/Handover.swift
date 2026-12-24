@@ -18,7 +18,8 @@ final class Handover: NSObject {
 
     private var motion: Motion?
     private var shows: [Show] = []
-    private var waitsForUnlock = false
+    /// When the screen saver ended, if macOS counted the screen as locked then.
+    private var endedLocked: Double?
 
     func watch() {
         let centre = DistributedNotificationCenter.default()
@@ -31,24 +32,39 @@ final class Handover: NSObject {
     @objc private func saverMoves(_ note: Notification) {
         guard let began = (note.object as? String).flatMap(Double.init), began <= CACurrentMediaTime() else { return }
         motion = Motion(began: began)
-        waitsForUnlock = false
+        endedLocked = nil
+        // Done now, while the screen saver covers everything, so that the takeover itself is instant.
+        getReady()
+    }
+
+    /// One window per display that shows the same wallpaper as the screen saver. The saver tells more than once per run, so
+    /// windows that are ready stay. Those still settling from the run before are covered by now and make way.
+    private func getReady() {
+        let settling = shows.filter(\.isRunning)
+        shows.removeAll(where: \.isRunning)
+        for show in settling { show.stop() }
         guard shows.isEmpty, let look = Self.look(ofSaver: Self.saver) else { return }
-        // Compiled now, while the screen saver covers everything, so that the takeover itself is instant.
         shows = NSScreen.screens.filter { Self.look(on: $0) == look }.compactMap { Show($0, look) }
         Log.write("handover: ready displays=\(shows.count) of \(NSScreen.screens.count) family=\(look.family.rawValue)")
     }
 
     @objc private func saverEnds() {
-        guard motion != nil, !shows.isEmpty else { return }
-        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-        if session?["CGSSessionScreenIsLocked"] as? Bool == true { waitsForUnlock = true } else { takeOver(CACurrentMediaTime()) }
+        guard motion != nil else { return }
+        let now = CACurrentMediaTime(), session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        endedLocked = session?["CGSSessionScreenIsLocked"] as? Bool == true ? now : nil
+        takeOver(now)
     }
 
-    /// The lock screen shows the still wallpaper, so after it the movement starts from rest: a short wave.
+    /// macOS counts the screen as locked during every screen saver. If it asks for no password, it unlocks in the moment
+    /// the screen saver ends, and there is nothing to do. If this comes later, the lock screen was there in between. It
+    /// shows the still wallpaper, so the movement starts from rest: a short wave.
     @objc private func unlocked() {
-        guard waitsForUnlock else { return }
+        guard let ended = endedLocked else { return }
+        endedLocked = nil
         let now = CACurrentMediaTime()
+        guard now - ended > 1 else { return }
         motion = Motion(began: now)
+        getReady()
         takeOver(now + 2.5)
     }
 
@@ -56,7 +72,6 @@ final class Handover: NSObject {
         guard var motion else { return }
         motion.ended = ended
         self.motion = nil
-        waitsForUnlock = false
         Log.write(String(format: "handover: takes over life=%.2f after %.1f s", motion.life(at: ended), ended - motion.began))
         for show in shows {
             show.run(motion) { [weak self] show in self?.shows.removeAll { $0 === show } }
@@ -84,9 +99,16 @@ final class Handover: NSObject {
     /// Plays a takeover behind the wallpaper, where nobody sees it, and saves what its window shows on the way.
     func test(_ look: Look, pictures folder: URL) async {
         guard let screen = NSScreen.main, let show = Show(screen, look, hidden: true) else { return Log.write("handover: no display") }
-        shows = [show]
-        motion = Motion(began: CACurrentMediaTime() - 60)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // The screen saver ends and starts again while the picture is still settling.
+        if let first = Show(screen, look, hidden: true) {
+            (shows, motion) = ([first], Motion(began: CACurrentMediaTime() - 60))
+            takeOver(CACurrentMediaTime())
+            try? await Task.sleep(for: .seconds(1))
+            getReady()
+            Log.write("handover: started again, first window visible=\(first.window.isVisible)")
+        }
+        (shows, motion) = ([show], Motion(began: CACurrentMediaTime() - 60))
         try? await Task.sleep(for: .seconds(1))  // the screen saver runs meanwhile
         takeOver(CACurrentMediaTime())
         let pictures = [("start", 0.3), ("middle", 1.5), ("rest", Motion.settling - 0.3)].map { name, at in
@@ -117,6 +139,7 @@ private final class Show: NSObject {
     private let live: LiveRenderer
     private let work = OSAllocatedUnfairLock(initialState: Work())
     private var link: CADisplayLink?
+    private(set) var isRunning = false
     private var motion = Motion(began: 0)
     private var done: (Show) -> Void = { _ in }
 
@@ -143,10 +166,10 @@ private final class Show: NSObject {
 
     /// Shows the first picture as soon as it is drawn, then goes on until the movement is at rest.
     func run(_ motion: Motion, done: @escaping (Show) -> Void) {
-        (self.motion, self.done) = (motion, done)
+        (self.motion, self.done, isRunning) = (motion, done, true)
         let asked = CACurrentMediaTime()
         draw { [weak self] in
-            guard let self else { return }
+            guard let self, isRunning else { return }
             window.orderFrontRegardless()
             Log.write(String(format: "handover: first picture after %.0f ms", (CACurrentMediaTime() - asked) * 1000))
             let link = screen.displayLink(target: self, selector: #selector(tick))
@@ -154,6 +177,13 @@ private final class Show: NSObject {
             link.add(to: .main, forMode: .common)
             self.link = link
         }
+    }
+
+    /// Gone at once, for when the screen saver is back in front of it.
+    func stop() {
+        link?.invalidate()
+        (link, done, isRunning) = (nil, { _ in }, false)
+        window.close()
     }
 
     @objc private func tick() {

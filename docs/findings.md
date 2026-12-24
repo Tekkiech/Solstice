@@ -143,8 +143,12 @@ Seen on macOS 27.3.1.
   distributed notification with a text, but not with a dictionary.
 - **In a real run macOS starts an old view first and a new one half a second later**, calls `startAnimation`
   twice, and reports the window as not visible all the time (`occlusionState`), so that cannot be used to stop drawing.
-- **The lock screen cannot take part.** If macOS asks for a password after the screen saver, it shows the still
-  wallpaper, and the app starts a short wave after unlocking.
+- **macOS counts the screen as locked during every real screen saver**, also when no password is due. Then
+  `com.apple.screenIsUnlocked` follows `willstop` within 15 ms. Only an unlock that comes later means that the lock screen was
+  there. It shows the still wallpaper, so the app then starts a short wave from rest. A run from the Preview button is
+  never locked, so it does not show such mistakes.
+- **Old views keep their memory.** macOS holds on to the view of every run. Six runs took 403 MB. A view now lets go of its
+  buffers and its `CAMetalLayer` two seconds after it stops, and six runs take 15 MB.
 
 ## Release
 

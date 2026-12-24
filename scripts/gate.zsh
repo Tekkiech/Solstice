@@ -197,16 +197,19 @@ check_handover() { # from the screen saver to the desktop, played behind the wal
   run --test-handover $T/handover; wait $PID; result "handover: runs" $?
   has 'handover: first picture after [0-9]{1,2} ms'; result "handover: first picture at once" $? "$(value 'first picture after ([0-9]+)') ms"
   has 'handover: at rest pictures=[0-9]{3}'; result "handover: moves, then comes to rest" $? "$(value 'at rest pictures=([0-9]+)') pictures"
+  has 'handover: started again, first window visible=false'; result "handover: makes way for a new run" $?
   has 'handover: test over windows=0 visible=false'; result "handover: leaves no window" $?
   [[ -s $T/handover/handover-rest.png ]] && ! cmp -s $T/handover/handover-start.png $T/handover/handover-rest.png; result "handover: start and rest differ" $?
 }
 check_saver() { # how the screen saver starts, filmed in a sandbox like macOS's
-  local products=${BIN:h:h:h:h} saver=$T/$ME/HorizonGlass.saver film first
+  local products=${BIN:h:h:h:h} saver=$T/$ME/HorizonGlass.saver film first one six
+  local -a said
   ditto $products/HorizonGlass.saver $saver && mkdir -p $saver/Contents/Resources && print 'family=crests' > $saver/Contents/Resources/Look.conf
   codesign --force --sign - $saver 2>/dev/null; result "saver: test copy" $?
-  film=$($products/SaverHost.app/Contents/MacOS/SaverHost $saver 2>/dev/null | tail -1)
+  said=("${(@f)$($products/SaverHost.app/Contents/MacOS/SaverHost $saver 2>/dev/null)}"); film=$said[1]
   [[ $film == G*W* && $film != *K* ]]; result "saver: starts with the wallpaper, not with black" $? "$film"
   first=${${film#*W from +}%% ms*}; [[ $first == <-> ]] && (( first < 200 )); result "saver: shows it at once" $? "$first ms"
+  one=${${said[2]#memory }%% MB*} six=${${said[2]#*run, }%% MB*}; [[ $one == <-> && $six == <-> ]] && (( six < one + 20 )); result "saver: old views give back their memory" $? "$one MB after one run, $six MB after six"
   rm -rf ~/Library/Containers/tech.tekkiech.horizonglass.saverhost
 }
 check_snapshots() {

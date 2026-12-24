@@ -23,12 +23,14 @@ final class SaverView: ScreenSaverView {
     private let number: Int
     private let look: Look
     private let curve = SolarCurve(latitude: HomeLatitude.estimate())
-    private let picture = CAMetalLayer()
+    private var picture = CAMetalLayer()
     private var live: LiveRenderer?
     private let work = OSAllocatedUnfairLock(initialState: Work())
     /// Nil while the picture does not move.
     private var began: CFTimeInterval?
     private var showsStill = false
+    /// How many checks in a row found someone at the Mac.
+    private var busy = 0
     private var reported = CACurrentMediaTime()
 
     override init?(frame: NSRect, isPreview: Bool) {
@@ -37,17 +39,13 @@ final class SaverView: ScreenSaverView {
         look = Self.bundledLook()
         super.init(frame: frame, isPreview: isPreview)
         animationTimeInterval = ProcessInfo.processInfo.isLowPowerModeEnabled ? 1 / 30 : 1 / 60
-        do {
-            live = try LiveRenderer(look.family)
-        } catch {
-            Self.log.error("\(self.number) cannot draw: \(error.localizedDescription, privacy: .public)")
-        }
         layer = picture
         wantsLayer = true
+        getReady()
         Self.views.add(self)
         // From macOS 14 on stopAnimation is often not called when a screen saver ends, and views of earlier runs
         // stay behind. Without care they all go on drawing unseen. So a view stops on this notification, when
-        // a newer one takes over its display, and when someone is using the Mac again (see `check`).
+        // a newer one takes over its display, and when someone has been using the Mac for a while (see `check`).
         let centre = DistributedNotificationCenter.default()
         centre.addObserver(self, selector: #selector(ended), name: .init("com.apple.screensaver.willstop"), object: nil, suspensionBehavior: .deliverImmediately)
         centre.addObserver(self, selector: #selector(started), name: .init("com.apple.screensaver.didstart"), object: nil, suspensionBehavior: .deliverImmediately)
@@ -106,7 +104,9 @@ final class SaverView: ScreenSaverView {
     /// macOS makes the view, fades it in over the desktop, and says half a second later that it may begin. Without
     /// a picture by then the desktop would fade to black. The still is the picture on the desktop.
     private func showStill() {
-        guard let live, let window, !small, !showsStill, began == nil else { return }
+        guard let window, !small, !showsStill, began == nil else { return }
+        getReady()
+        guard let live else { return }
         live.set(up: picture, points: bounds.size, scale: window.backingScaleFactor)
         let asked = CACurrentMediaTime()
         do {
@@ -120,9 +120,25 @@ final class SaverView: ScreenSaverView {
         }
     }
 
+    private func getReady() {
+        guard live == nil else { return }
+        do { live = try LiveRenderer(look.family) } catch {
+            Self.log.error("\(self.number) cannot draw: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// macOS keeps the views of earlier runs, so each has to give back its memory. It may still be seen for a moment,
+    /// which is why that waits.
     private func rest() {
         showsStill = false
-        picture.drawableSize = CGSize(width: 1, height: 1)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.began == nil, !self.showsStill else { return }
+                self.live = nil
+                self.picture = CAMetalLayer()  // only a new layer lets go of the old pictures
+                self.layer = self.picture
+            }
+        }
     }
 
     private func tellApp() {
@@ -133,6 +149,8 @@ final class SaverView: ScreenSaverView {
     private func begin(_ why: String) {
         for view in rivals { view.halt("replaced") }
         showStill()
+        getReady()
+        busy = 0
         Self.log.notice("\(self.number) begins: \(why, privacy: .public)")
         let now = CACurrentMediaTime()
         began = now
@@ -155,7 +173,9 @@ final class SaverView: ScreenSaverView {
     /// Every ten seconds: is anyone still meant to see this?
     private func check(after seconds: Double) {
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
-        if small ? seconds > 60 : idle < 10 { halt(small ? "preview is over" : "someone is back") } else { report("moving") }
+        // Someone typing a password still sees the picture behind it, so once is not enough.
+        busy = idle < 10 ? busy + 1 : 0
+        if small ? seconds > 60 : busy >= 3 { halt(small ? "preview is over" : "someone is back") } else { report("moving") }
     }
 
     private func report(_ why: String) {

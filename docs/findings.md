@@ -3,7 +3,7 @@
 Measured on an M1 Pro with 16 GB, macOS 27.3.1, Xcode 27.3. "Peak" is
 `ledger_phys_footprint_peak`, the number Activity Monitor calls Memory.
 
-## Bounded memory for many 6K frames (phase 3)
+## Bounded memory for many 6K frames
 
 `CGImageDestination` keeps the pixels of **every** frame until `CGImageDestinationFinalize` returns. All
 encoding happens inside that call. Rendering frames one at a time is therefore not enough.
@@ -138,7 +138,7 @@ Seen on macOS 27.3.1.
   | Depth Gradient | 10 ms | 6 ms |
   | Glass Crests | 18 ms | 6 ms |
 
-  Glass Crests had its tables by the time of the first column. Without them, a still of it took 120 ms and now takes 25.
+  Glass Crests already looked its outlines up in the first column. Before that, a still of it took 120 ms. It takes 25 now.
   Of the colour values in a still, about 5 in a million at most differ from before by more than two steps of 1023.
 - **A moving picture shows mistakes a still hides.** The first version averaged some edge pixels over the wrong number
   of samples. `testAtRestTheMovingPictureIsTheStill` compares both ways of drawing. And where curved glass magnified
@@ -148,7 +148,7 @@ Seen on macOS 27.3.1.
   second later. A view that waits for that call makes the desktop fade to black: in a test the first picture came
   after 600 to 900 ms. The saver now puts the still wallpaper into the same screen update that shows the view
   (`presentsWithTransaction`), and it is there after 30 to 60 ms. `SaverHost` films this for the gate.
-- **The end can be smooth with public API.** `loginwindow` posts `com.apple.screensaver.willstop`, and 16 ms later
+- **The ending can be smooth without private calls.** `loginwindow` posts `com.apple.screensaver.willstop`, and 16 ms later
   `WallpaperAgent` logs its change from idle to default. The app draws the same movement in a window between the
   wallpaper and the desktop icons and lets it settle in five seconds. In real runs its first picture came after 20 to
   57 ms, and macOS removed the screen saver after 300 to 370 ms. Both follow `CACurrentMediaTime`, which is

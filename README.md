@@ -113,7 +113,7 @@ A Debug build calls itself HorizonGlass dev and has settings and a screen saver 
 
 | Command | What it does |
 |---|---|
-| `xcodebuild test -scheme HorizonGlass -derivedDataPath build/DerivedData` | Runs the unit tests |
+| `xcodebuild test -scheme HorizonGlass -derivedDataPath build/DerivedData` | Runs the unit tests. This leaves the arm64e half out of the screen saver, so build again before you try it. |
 | `scripts/gate.zsh` | Runs the app on folders of its own and checks settings, exports, memory, crashes, a full disk, the screen saver, dragging and every screen. Takes about a minute. |
 | `scripts/update-test.zsh` | Puts the updater through wrong downloads and a right one, with a throwaway certificate |
 | `scripts/build-release.sh` | Builds and checks a release zip |

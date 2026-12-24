@@ -132,6 +132,10 @@ Seen on macOS 27.3.1.
   of samples. `testAtRestTheMovingPictureIsTheStill` compares both ways of drawing. And where curved glass magnified
   the thin line of a crest behind it, a red or green blot appeared in 13 of 100 moments of one look. While the
   picture moves, such lines now fade.
+- **A view is faded in before it may begin.** macOS makes the view, shows it, and calls `startAnimation` about half a
+  second later. A view that waits for that call makes the desktop fade to black: in a test the first picture came
+  after 600 to 900 ms. The saver now puts the still wallpaper into the same screen update that shows the view
+  (`presentsWithTransaction`), and it is there after 30 to 60 ms. `SaverHost` films this for the gate.
 - **The end can be smooth with public API.** `loginwindow` posts `com.apple.screensaver.willstop`, and 16 ms later
   `WallpaperAgent` logs its change from idle to default. The app draws the same movement in a window between the wallpaper and the desktop icons
   and lets it settle in five seconds. Its first picture took 21 to 32 ms. Both follow `CACurrentMediaTime`, which is

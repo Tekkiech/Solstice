@@ -134,6 +134,24 @@ targets:
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
 
+  # Runs the screen saver in a sandbox like macOS's, for scripts/gate.zsh. Not shipped.
+  SaverHost:
+    type: application
+    platform: macOS
+    sources: [Tools/saverhost]
+    entitlements:
+      path: Tools/saverhost/SaverHost.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.cs.disable-library-validation: true
+        com.apple.security.temporary-exception.files.absolute-path.read-only: [/]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSUIElement: YES
+        PRODUCT_BUNDLE_IDENTIFIER: tech.tekkiech.horizonglass.saverhost
+        SWIFT_VERSION: "5.0"
+
   # Renders, exports and inspects without the app. For gates and screenshots; not shipped.
   hgtool:
     type: tool
@@ -164,6 +182,7 @@ schemes:
       targets:
         HorizonGlass: all
         HorizonGlassSaver: all
+        SaverHost: all
         hgtool: all
         HorizonGlassTests: [test]
     test:

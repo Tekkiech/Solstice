@@ -25,7 +25,7 @@ T=$(mktemp -d); mkdir $T/results; : > $T/pids
 BEGAN=$EPOCHREALTIME
 
 [[ -x $BIN && -x $TOOL ]] || { echo "No Debug build. Run: xcodegen && xcodebuild -scheme HorizonGlass -configuration Debug -derivedDataPath build/DerivedData build"; exit 2; }
-NEWER=$(find Sources Resources Tools project.yml xcconfig -newer $BIN -type f ! -name Info.plist ! -path 'Sources/Saver/*' | head -1)
+NEWER=$(find Sources Resources Tools project.yml xcconfig -newer $BIN -type f ! -name Info.plist ! -path 'Sources/Saver/*' ! -path 'Tools/saverhost/*' | head -1)
 [[ -n $NEWER ]] && { echo "The build is older than $NEWER. Build first."; exit 2; }
 
 cleanup() {
@@ -200,6 +200,15 @@ check_handover() { # from the screen saver to the desktop, played behind the wal
   has 'handover: test over windows=0 visible=false'; result "handover: leaves no window" $?
   [[ -s $T/handover/handover-rest.png ]] && ! cmp -s $T/handover/handover-start.png $T/handover/handover-rest.png; result "handover: start and rest differ" $?
 }
+check_saver() { # how the screen saver starts, filmed in a sandbox like macOS's
+  local products=${BIN:h:h:h:h} saver=$T/$ME/HorizonGlass.saver film first
+  ditto $products/HorizonGlass.saver $saver && mkdir -p $saver/Contents/Resources && print 'family=crests' > $saver/Contents/Resources/Look.conf
+  codesign --force --sign - $saver 2>/dev/null; result "saver: test copy" $?
+  film=$($products/SaverHost.app/Contents/MacOS/SaverHost $saver 2>/dev/null | tail -1)
+  [[ $film == G*W* && $film != *K* ]]; result "saver: starts with the wallpaper, not with black" $? "$film"
+  first=${${film#*W from +}%% ms*}; [[ $first == <-> ]] && (( first < 200 )); result "saver: shows it at once" $? "$first ms"
+  rm -rf ~/Library/Containers/tech.tekkiech.horizonglass.saverhost
+}
 check_snapshots() {
   local file blank=() colours
   run --snapshots $T/pictures --hour 17.6; wait $PID; result "snapshots: runs" $?
@@ -221,6 +230,7 @@ wave memory8 sigterm crash full
 memory
 wave sleep cycles drags
 wave handover
+wave saver
 wave snapshots
 
 use untouched

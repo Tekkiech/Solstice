@@ -28,6 +28,7 @@ final class SaverView: ScreenSaverView {
     private let work = OSAllocatedUnfairLock(initialState: Work())
     /// Nil while the picture does not move.
     private var began: CFTimeInterval?
+    private var showsStill = false
     private var reported = CACurrentMediaTime()
 
     override init?(frame: NSRect, isPreview: Bool) {
@@ -75,7 +76,12 @@ final class SaverView: ScreenSaverView {
         halt("stop")
     }
 
-    @objc private func started() { if began == nil, window != nil, !rivals.contains(where: { $0.number > number }) { begin("didstart") } }
+    /// The screen saver starts now. Views may have been moving unseen since System Settings was opened, so the
+    /// movement begins again from the still wallpaper, which is what the desktop shows.
+    @objc private func started() {
+        if !small, CACurrentMediaTime() - Self.motion.began > 0.1 || Self.motion.ended != nil { Self.motion = Motion(began: CACurrentMediaTime()) }
+        if began != nil { tellApp() } else if window != nil, !rivals.contains(where: { $0.number > number }) { begin("didstart") }
+    }
     /// macOS fades the screen saver out over the desktop, where the app shows the same movement coming to rest.
     /// So this one does the same for as long as it can still be seen.
     @objc private func ended() {
@@ -94,11 +100,39 @@ final class SaverView: ScreenSaverView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if window == nil { halt("no window") }
+        if window == nil { halt("no window") } else { showStill() }
+    }
+
+    /// macOS makes the view, fades it in over the desktop, and says half a second later that it may begin. Without
+    /// a picture by then the desktop would fade to black. The still is the picture on the desktop.
+    private func showStill() {
+        guard let live, let window, !small, !showsStill, began == nil else { return }
+        live.set(up: picture, points: bounds.size, scale: window.backingScaleFactor)
+        let asked = CACurrentMediaTime()
+        do {
+            try live.drawFirst(Moment(look: look, curve: curve, hour: curve.hour(at: .now)), samples: WallpaperRenderer.samples, on: picture)
+        } catch { return Self.log.error("\(self.number) no still: \(error.localizedDescription, privacy: .public)") }
+        showsStill = true
+        Self.log.notice("\(self.number) shows the still after \((CACurrentMediaTime() - asked) * 1000, format: .fixed(precision: 0)) ms")
+        // macOS also makes views it never uses. They give the memory back.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            MainActor.assumeIsolated { if let self, self.began == nil { self.rest() } }
+        }
+    }
+
+    private func rest() {
+        showsStill = false
+        picture.drawableSize = CGSize(width: 1, height: 1)
+    }
+
+    private func tellApp() {
+        // A sandboxed process may send a text, but no dictionary.
+        DistributedNotificationCenter.default().postNotificationName(Self.moving, object: String(Self.motion.began), userInfo: nil, deliverImmediately: true)
     }
 
     private func begin(_ why: String) {
         for view in rivals { view.halt("replaced") }
+        showStill()
         Self.log.notice("\(self.number) begins: \(why, privacy: .public)")
         let now = CACurrentMediaTime()
         began = now
@@ -106,8 +140,7 @@ final class SaverView: ScreenSaverView {
         if !small {
             // macOS starts an old view first and a new one half a second later. Both belong to one run.
             if Self.motion.ended != nil { Self.motion = Motion(began: now) }
-            // A sandboxed process may send a text, but no dictionary.
-            DistributedNotificationCenter.default().postNotificationName(Self.moving, object: String(Self.motion.began), userInfo: nil, deliverImmediately: true)
+            tellApp()
         }
         work.withLock { ($0.pictures, $0.gpu) = (0, 0) }
     }
@@ -116,7 +149,7 @@ final class SaverView: ScreenSaverView {
         guard began != nil else { return }
         report(why)
         began = nil
-        picture.drawableSize = CGSize(width: 1, height: 1)  // gives back the pictures' memory
+        rest()
     }
 
     /// Every ten seconds: is anyone still meant to see this?

@@ -3,30 +3,45 @@ import Metal
 import QuartzCore
 import ShaderSource
 import WallpaperConfig
+import os
 
 /// Draws one family on a display again and again, as a picture that moves. One per display.
 public final class LiveRenderer {
-    public let device: MTLDevice
-    private let queue: MTLCommandQueue
-    private let picture: MTLComputePipelineState
-    private let grain: MTLComputePipelineState
+    /// What a family needs, compiled. That takes 30 ms or more, too long when a view has to show something at once,
+    /// so it is kept for the next renderer of this process.
+    private struct Kit {
+        let device: MTLDevice, queue: MTLCommandQueue
+        let picture: MTLComputePipelineState, grain: MTLComputePipelineState
+        let tables: Tables?
+
+        init(_ family: Family) throws {
+            guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { throw RenderError.noGPU }
+            (self.device, self.queue) = (device, queue)
+            let shaders = try Shaders(device)
+            picture = try shaders.kernel("hg_\(family.rawValue)_live")
+            grain = try shaders.kernel("hg_grain")
+            tables = family == .crests ? try Tables(shaders) : nil
+        }
+    }
+    private static let kits = OSAllocatedUnfairLock<[Family: Kit]>(uncheckedState: [:])
+
+    private let kit: Kit
     /// The film grain stays the same from picture to picture, so it is worked out once per size.
     private var grained: MTLTexture?
-    private let tables: Tables?
     /// One per picture that may be on its way at the same time, so that none is overwritten while in use.
     private let scratch: [MTLBuffer]
     private var turn = 0
 
-    /// Compiles the shaders of this family only.
-    public init(_ family: Family, device: MTLDevice? = MTLCreateSystemDefaultDevice()) throws {
-        guard let device, let queue = device.makeCommandQueue() else { throw RenderError.noGPU }
-        self.device = device
-        self.queue = queue
-        let shaders = try Shaders(device)
-        picture = try shaders.kernel("hg_\(family.rawValue)_live")
-        grain = try shaders.kernel("hg_grain")
-        tables = family == .crests ? try Tables(shaders) : nil
-        scratch = try tables.map { tables in try (0..<3).map { _ in try tables.buffer() } } ?? []
+    public var device: MTLDevice { kit.device }
+
+    public init(_ family: Family) throws {
+        kit = try Self.kits.withLockUnchecked { kits in
+            if let kit = kits[family] { return kit }
+            let kit = try Kit(family)
+            kits[family] = kit
+            return kit
+        }
+        scratch = try kit.tables.map { tables in try (0..<3).map { _ in try tables.buffer() } } ?? []
     }
 
     /// Gets a layer ready to be drawn on. More than six million pixels would cost power without showing: the picture is
@@ -47,7 +62,26 @@ public final class LiveRenderer {
     /// thread with the time the GPU spent, in seconds. No more than three pictures may be on their way.
     public func draw(_ moment: Moment, samples: Int, into texture: MTLTexture, show drawable: CAMetalDrawable? = nil,
                      done: @escaping @Sendable (Double) -> Void) throws {
-        guard let commands = queue.makeCommandBuffer(), let encoder = commands.makeComputeCommandEncoder() else {
+        let commands = try encode(moment, samples, texture)
+        if let drawable { commands.present(drawable) }
+        commands.addCompletedHandler { done($0.gpuEndTime - $0.gpuStartTime) }
+        commands.commit()
+    }
+
+    /// Puts a picture on a layer as part of the current screen update. A layer that is about to appear is never
+    /// seen without it.
+    public func drawFirst(_ moment: Moment, samples: Int, on layer: CAMetalLayer) throws {
+        layer.presentsWithTransaction = true
+        defer { layer.presentsWithTransaction = false }
+        guard let drawable = layer.nextDrawable() else { throw RenderError.gpu("no picture to draw on") }
+        let commands = try encode(moment, samples, drawable.texture)
+        commands.commit()
+        commands.waitUntilScheduled()
+        drawable.present()
+    }
+
+    private func encode(_ moment: Moment, _ samples: Int, _ texture: MTLTexture) throws -> MTLCommandBuffer {
+        guard let commands = kit.queue.makeCommandBuffer(), let encoder = commands.makeComputeCommandEncoder() else {
             throw RenderError.gpu("no command buffer")
         }
         let (whole, x, y) = Self.framing(texture.width, texture.height)
@@ -55,7 +89,7 @@ public final class LiveRenderer {
         var part = HGTile(origin: SIMD2(UInt32(x), UInt32(y)), stride: 0, reserved: 0)
         encoder.setBytes(&scene, length: MemoryLayout<HGScene>.stride, index: 0)
         encoder.setBytes(&part, length: MemoryLayout<HGTile>.stride, index: 1)
-        if let tables {
+        if let tables = kit.tables {
             turn = (turn + 1) % scratch.count
             encoder.setBuffer(scratch[turn], offset: 0, index: 3)
             tables.fill(encoder)
@@ -65,18 +99,16 @@ public final class LiveRenderer {
             (description.usage, description.storageMode) = ([.shaderWrite, .shaderRead], .private)
             guard let made = device.makeTexture(descriptor: description) else { throw RenderError.outOfMemory(texture.width * texture.height) }
             grained = made
-            encoder.setComputePipelineState(grain)
+            encoder.setComputePipelineState(kit.grain)
             encoder.setTexture(made, index: 1)
-            encoder.dispatch(texture.width, texture.height, grain)
+            encoder.dispatch(texture.width, texture.height, kit.grain)
         }
-        encoder.setComputePipelineState(picture)
+        encoder.setComputePipelineState(kit.picture)
         encoder.setTexture(texture, index: 0)
         encoder.setTexture(grained, index: 1)
-        encoder.dispatch(texture.width, texture.height, picture)
+        encoder.dispatch(texture.width, texture.height, kit.picture)
         encoder.endEncoding()
-        if let drawable { commands.present(drawable) }
-        commands.addCompletedHandler { done($0.gpuEndTime - $0.gpuStartTime) }
-        commands.commit()
+        return commands
     }
 
     /// What macOS shows of a wallpaper on a display that is not 16:9: it fills the display and cuts the rest off

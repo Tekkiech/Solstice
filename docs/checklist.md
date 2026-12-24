@@ -9,20 +9,20 @@ Colours on a real display. Which picture macOS shows at which time. Real sleep. 
 Gatekeeper. The pictures they take are of the app's own windows with prepared content, nobody clicks in
 them.
 
-The steps use the Debug build. It is called **HorizonGlass dev** and has its own settings, so a release you
+The steps use the Debug build. It is called **Solstice dev** and has its own settings, so a release you
 have installed is not touched. The last section puts everything back.
 
 ## 1. Open it
 
 - [ ] Build it and open it:
   ```sh
-  xcodegen && xcodebuild -scheme HorizonGlass -configuration Debug -derivedDataPath build/DerivedData -destination generic/platform=macOS build
+  xcodegen && xcodebuild -scheme Solstice -configuration Debug -derivedDataPath build/DerivedData -destination generic/platform=macOS build
   ```
   ```sh
-  open build/DerivedData/Build/Products/Debug/HorizonGlass.app
+  open build/DerivedData/Build/Products/Debug/Solstice.app
   ```
   A half sun over a wave appears on the right of the menu bar. No Dock icon. If you do not see it, look in
-  **System Settings › Menu Bar** and allow HorizonGlass dev there.
+  **System Settings › Menu Bar** and allow Solstice dev there.
 - [ ] Click the half sun. The panel opens with a picture, a coloured strip, four families, **Presets**,
   **New Shapes** and **Export Wallpaper**.
 - [ ] Click **Ribbons**, **Depth** and **Crests**. The picture changes at once.
@@ -94,41 +94,41 @@ This changes your wallpaper. First open **System Settings › Wallpaper** and no
 - [ ] Click **Presets**. Type a name and click **Save**. Rename it and duplicate it with the ⋯ button, then use
   **Move to Trash** on both. They are in the Trash.
 - [ ] In **General**, tick **Open at login**. **System Settings › General › Login Items & Extensions** lists
-  HorizonGlass. Untick it. It is gone from the list.
+  Solstice. Untick it. It is gone from the list.
 
 ## 6. A folder macOS protects
 
 Picking a folder with **Choose…** counts as permission, so macOS should not ask then. To see the question, set
 the folder another way. `scripts/gate.zsh` checks what the app says after a refusal. The question itself needs you.
 
-- [ ] Quit HorizonGlass dev. Point it at the Desktop and forget any earlier answer:
+- [ ] Quit Solstice dev. Point it at the Desktop and forget any earlier answer:
   ```sh
-  defaults write tech.tekkiech.horizonglass.dev outputFolder "$HOME/Desktop"
+  defaults write tech.tekkiech.solstice.dev outputFolder "$HOME/Desktop"
   ```
   ```sh
-  tccutil reset SystemPolicyDesktopFolder tech.tekkiech.horizonglass.dev
+  tccutil reset SystemPolicyDesktopFolder tech.tekkiech.solstice.dev
   ```
-- [ ] Open it with this command. macOS asks at once whether HorizonGlass dev may use the Desktop folder, because
+- [ ] Open it with this command. macOS asks at once whether Solstice dev may use the Desktop folder, because
   the app looks there for leftovers of an interrupted export. Click **Don't Allow**.
   ```sh
-  open build/DerivedData/Build/Products/Debug/HorizonGlass.app
+  open build/DerivedData/Build/Products/Debug/Solstice.app
   ```
   If you clicked **Allow**, quit the app and start this section again.
 - [ ] Export a wallpaper. The app says that macOS does not let it save there, with a button **Open Privacy
   Settings**. Nothing new appears on the Desktop.
-- [ ] Click that button. Under **Files & Folders**, switch on Desktop Folder for HorizonGlass dev. If macOS wants to
+- [ ] Click that button. Under **Files & Folders**, switch on Desktop Folder for Solstice dev. If macOS wants to
   reopen the app for that, let it. Export again. The folder appears on the Desktop.
 - [ ] To undo, quit the app and run:
   ```sh
-  defaults delete tech.tekkiech.horizonglass.dev outputFolder
+  defaults delete tech.tekkiech.solstice.dev outputFolder
   ```
   ```sh
-  tccutil reset SystemPolicyDesktopFolder tech.tekkiech.horizonglass.dev
+  tccutil reset SystemPolicyDesktopFolder tech.tekkiech.solstice.dev
   ```
 
 The other services are `SystemPolicyDocumentsFolder`, `SystemPolicyDownloadsFolder`,
 `SystemPolicyRemovableVolumes` and `SystemPolicyNetworkVolumes`. A release has the ID
-`tech.tekkiech.horizonglass`. macOS takes an ad-hoc Debug build for a new app after every rebuild, so it asks
+`tech.tekkiech.solstice`. macOS takes an ad-hoc Debug build for a new app after every rebuild, so it asks
 again then.
 
 ## 7. First launch of a release
@@ -139,17 +139,17 @@ Before there is a release, mark a local build as downloaded:
   scripts/build-release.sh
   ```
   ```sh
-  xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" build/dist/HorizonGlass.app
+  xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" build/dist/Solstice.app
   ```
   ```sh
-  open build/dist/HorizonGlass.app
+  open build/dist/Solstice.app
   ```
 
 Then do the second, third and fourth step below. After a release is on GitHub, do them all:
 
 - [ ] Download the zip **with a browser**. `gh` and `curl` do not mark a download, so macOS would not block it.
-  Unzip it, move HorizonGlass to Applications and open it.
-- [ ] macOS shows "HorizonGlass.app" Not Opened. Click **Done**.
+  Unzip it, move Solstice to Applications and open it.
+- [ ] macOS shows "Solstice.app" Not Opened. Click **Done**.
 - [ ] Open **System Settings › Privacy & Security**, scroll down to Security and click **Open Anyway**. Click **Open
   Anyway** again and confirm. The half sun appears.
 - [ ] Quit it and open it again. macOS asks nothing.
@@ -159,7 +159,7 @@ Then do the second, third and fourth step below. After a release is on GitHub, d
 ## 8. Screen saver
 
 - [ ] In the studio, click **Motion**, then **Use as Screen Saver**. It says that it is installed. Click **Open System
-  Settings**, then **Screen Saver…**, and choose **HorizonGlass dev** under Other.
+  Settings**, then **Screen Saver…**, and choose **Solstice dev** under Other.
 - [ ] Export the same look and set it as wallpaper. Back in the screen saver settings, click **Preview**. The desktop
   fades into the same picture, with no black in between, and the shapes begin to move.
 - [ ] Wait ten seconds and move the mouse. The movement carries on behind your windows and comes to rest in about five
@@ -176,13 +176,13 @@ Then do the second, third and fourth step below. After a release is on GitHub, d
 ## 9. Put everything back
 
 - [ ] In Studio › Motion click **Remove**, if the screen saver is still installed.
-- [ ] Quit HorizonGlass dev and run:
+- [ ] Quit Solstice dev and run:
   ```sh
-  rm -r ~/Library/Application\ Support/HorizonGlass\ dev ~/Library/Logs/HorizonGlass\ dev ~/Library/HTTPStorages/tech.tekkiech.horizonglass.dev
+  rm -r ~/Library/Application\ Support/Solstice\ dev ~/Library/Logs/Solstice\ dev ~/Library/HTTPStorages/tech.tekkiech.solstice.dev
   ```
   ```sh
-  defaults delete tech.tekkiech.horizonglass.dev
+  defaults delete tech.tekkiech.solstice.dev
   ```
-  The wallpapers you exported are in `~/Pictures/HorizonGlass`. Move them to the Trash if you do not want them.
+  The wallpapers you exported are in `~/Pictures/Solstice`. Move them to the Trash if you do not want them.
 - [ ] If you opened a release build in section 7 and do not want to keep it, quit it and do the same for
-  `HorizonGlass` without " dev" and `tech.tekkiech.horizonglass` without ".dev".
+  `Solstice` without " dev" and `tech.tekkiech.solstice` without ".dev".

@@ -1,9 +1,9 @@
 import Foundation
 
-/// The HorizonGlass screen saver comes inside the app and is copied to where macOS looks for screen savers. The user
+/// The Solstice screen saver comes inside the app and is copied to where macOS looks for screen savers. The user
 /// chooses it in System Settings. The app cannot do that, and does not try to.
 struct SaverInstaller {
-    private let bundled = Bundle.main.builtInPlugInsURL?.appendingPathComponent("HorizonGlass.saver")
+    private let bundled = Bundle.main.builtInPlugInsURL?.appendingPathComponent("Solstice.saver")
     let installed: URL
 
     /// `name` is what macOS lists it as. `folder` is ~/Library/Screen Savers, except in tests.

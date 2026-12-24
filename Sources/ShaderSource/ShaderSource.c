@@ -1,11 +1,11 @@
-#include "HGShaders.h"
+#include "SolShaders.h"
 
 #if !defined(__has_embed)
 #error "This compiler has no #embed. Use Xcode 16.3 or later."
 #endif
 
 static const char source[] = {
-#embed "include/HGUniforms.h"
+#embed "include/SolUniforms.h"
     , '\n',
 #embed "metal/Common.metal"
     , '\n',
@@ -23,4 +23,4 @@ static const char source[] = {
     , '\n', 0
 };
 
-const char *hg_shader_source(void) { return source; }
+const char *sol_shader_source(void) { return source; }

@@ -1,4 +1,4 @@
-name: HorizonGlass
+name: Solstice
 
 options:
   bundleIdPrefix: tech.tekkiech
@@ -16,21 +16,21 @@ settings:
     SWIFT_INCLUDE_PATHS: $(SRCROOT)/Sources/ShaderSource/include
     MARKETING_VERSION: "0.1.0"        # the only place the version lives
     CURRENT_PROJECT_VERSION: "1"      # release builds use the commit count
-    HG_ID: tech.tekkiech.horizonglass
-    HG_NAME: HorizonGlass
+    SOL_ID: tech.tekkiech.solstice
+    SOL_NAME: Solstice
   # A Debug build is a separate app to macOS: its own folder permissions, preferences, settings folder and
-  # screen saver, shown as "HorizonGlass dev".
+  # screen saver, shown as "Solstice dev".
   configs:
     Debug:
-      HG_ID: tech.tekkiech.horizonglass.dev
-      HG_NAME: HorizonGlass dev
+      SOL_ID: tech.tekkiech.solstice.dev
+      SOL_NAME: Solstice dev
 
 configFiles:
   Debug: xcconfig/Signing.xcconfig
   Release: xcconfig/Signing.xcconfig
 
 targets:
-  HorizonGlass:
+  Solstice:
     type: application
     platform: macOS
     sources:
@@ -43,25 +43,25 @@ targets:
       - target: WallpaperEngine
       - target: WallpaperPacker
       # Installed from here when the user asks for it (Sources/App/SaverInstaller.swift).
-      - {target: HorizonGlassSaver, link: false, embed: true, codeSign: true, copy: {destination: plugins}}
+      - {target: SolsticeSaver, link: false, embed: true, codeSign: true, copy: {destination: plugins}}
     info:
       path: Sources/App/Info.plist
       properties:
-        CFBundleDisplayName: $(HG_NAME)
+        CFBundleDisplayName: $(SOL_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
         # GitHub repository whose releases the update check reads.
-        HGUpdateRepository: Tekkiech/HorizonGlass
+        SolUpdateRepository: Tekkiech/Solstice
         # Shown only if you choose one of these folders for your wallpapers.
-        NSDesktopFolderUsageDescription: HorizonGlass saves the wallpapers you export here, because you chose this folder.
-        NSDocumentsFolderUsageDescription: HorizonGlass saves the wallpapers you export here, because you chose this folder.
-        NSDownloadsFolderUsageDescription: HorizonGlass saves the wallpapers you export here, because you chose this folder.
-        NSRemovableVolumesUsageDescription: HorizonGlass saves the wallpapers you export here, because you chose this disk.
-        NSNetworkVolumesUsageDescription: HorizonGlass saves the wallpapers you export here, because you chose this server.
+        NSDesktopFolderUsageDescription: Solstice saves the wallpapers you export here, because you chose this folder.
+        NSDocumentsFolderUsageDescription: Solstice saves the wallpapers you export here, because you chose this folder.
+        NSDownloadsFolderUsageDescription: Solstice saves the wallpapers you export here, because you chose this folder.
+        NSRemovableVolumesUsageDescription: Solstice saves the wallpapers you export here, because you chose this disk.
+        NSNetworkVolumesUsageDescription: Solstice saves the wallpapers you export here, because you chose this server.
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(HG_ID)
+        PRODUCT_BUNDLE_IDENTIFIER: $(SOL_ID)
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
   # The .metal files as text (#embed) and the uniforms they share with Swift. Compiled at launch by
@@ -110,7 +110,7 @@ targets:
 
   # A wallpaper that moves, as a screen saver. macOS loads it into a sandboxed process of its own. It reads what to
   # show from the app's support folder.
-  HorizonGlassSaver:
+  SolsticeSaver:
     type: bundle
     platform: macOS
     sources:
@@ -128,25 +128,25 @@ targets:
         # Without it macOS guesses the executable from the bundle's file name, and the installed copy has another.
         CFBundleExecutable: $(EXECUTABLE_NAME)
         CFBundlePackageType: BNDL
-        CFBundleName: $(HG_NAME)
-        CFBundleDisplayName: $(HG_NAME)
+        CFBundleName: $(SOL_NAME)
+        CFBundleDisplayName: $(SOL_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSPrincipalClass: $(HG_SAVER_CLASS)
-        HGSupportFolder: $(HG_NAME)
+        NSPrincipalClass: $(SOL_SAVER_CLASS)
+        SolSupportFolder: $(SOL_NAME)
     settings:
       base:
-        PRODUCT_NAME: HorizonGlass
-        PRODUCT_MODULE_NAME: HorizonGlassSaver
-        PRODUCT_BUNDLE_IDENTIFIER: $(HG_ID).saver
+        PRODUCT_NAME: Solstice
+        PRODUCT_MODULE_NAME: SolsticeSaver
+        PRODUCT_BUNDLE_IDENTIFIER: $(SOL_ID).saver
         WRAPPER_EXTENSION: saver
-        HG_SAVER_CLASS: HorizonGlassSaverView
+        SOL_SAVER_CLASS: SolsticeSaverView
         COMBINE_HIDPI_IMAGES: NO  # macOS looks for thumbnail.png and thumbnail@2x.png
         # macOS's screen saver process is arm64e and may refuse plain arm64.
         ARCHS: arm64 arm64e
       configs:
         Debug:
-          HG_SAVER_CLASS: HorizonGlassDevSaverView
+          SOL_SAVER_CLASS: SolsticeDevSaverView
 
   # Runs the screen saver in a sandbox like macOS's, for scripts/gate.zsh. Not shipped.
   SaverHost:
@@ -163,18 +163,18 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_LSUIElement: YES
-        PRODUCT_BUNDLE_IDENTIFIER: tech.tekkiech.horizonglass.saverhost
+        PRODUCT_BUNDLE_IDENTIFIER: tech.tekkiech.solstice.saverhost
         SWIFT_VERSION: "5.0"
 
   # Renders, exports and inspects without the app. For gates and screenshots; not shipped.
-  hgtool:
+  soltool:
     type: tool
     platform: macOS
-    sources: [Tools/hgtool]
+    sources: [Tools/soltool]
     dependencies:
       - target: WallpaperPacker
 
-  HorizonGlassTests:
+  SolsticeTests:
     type: bundle.unit-test
     platform: macOS
     # The parts of the app that are plain logic are compiled into the tests.
@@ -188,15 +188,15 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: tech.tekkiech.horizonglass.tests
+        PRODUCT_BUNDLE_IDENTIFIER: tech.tekkiech.solstice.tests
 
 schemes:
-  HorizonGlass:
+  Solstice:
     build:
       targets:
-        HorizonGlass: all
+        Solstice: all
         SaverHost: all
-        hgtool: all
-        HorizonGlassTests: [test]
+        soltool: all
+        SolsticeTests: [test]
     test:
-      targets: [HorizonGlassTests]
+      targets: [SolsticeTests]

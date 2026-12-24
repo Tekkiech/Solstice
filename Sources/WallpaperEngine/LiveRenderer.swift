@@ -18,8 +18,8 @@ public final class LiveRenderer {
             guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { throw RenderError.noGPU }
             (self.device, self.queue) = (device, queue)
             let shaders = try Shaders(device)
-            picture = try shaders.kernel("hg_\(family.rawValue)_live")
-            grain = try shaders.kernel("hg_grain")
+            picture = try shaders.kernel("sol_\(family.rawValue)_live")
+            grain = try shaders.kernel("sol_grain")
             tables = try Tables(family, shaders)
         }
     }
@@ -91,9 +91,9 @@ public final class LiveRenderer {
         }
         let (whole, x, y) = Self.framing(texture.width, texture.height)
         var scene = moment.scene(size: whole, samples: samples)
-        var part = HGTile(origin: SIMD2(UInt32(x), UInt32(y)), stride: 0, reserved: 0)
-        encoder.setBytes(&scene, length: MemoryLayout<HGScene>.stride, index: 0)
-        encoder.setBytes(&part, length: MemoryLayout<HGTile>.stride, index: 1)
+        var part = SolTile(origin: SIMD2(UInt32(x), UInt32(y)), stride: 0, reserved: 0)
+        encoder.setBytes(&scene, length: MemoryLayout<SolScene>.stride, index: 0)
+        encoder.setBytes(&part, length: MemoryLayout<SolTile>.stride, index: 1)
         if let tables = kit.tables {
             turn = (turn + 1) % scratch.count
             encoder.setBuffer(scratch[turn], offset: 0, index: 3)
@@ -133,7 +133,7 @@ struct Shaders {
 
     init(_ device: MTLDevice) throws {
         self.device = device
-        do { library = try device.makeLibrary(source: String(cString: hg_shader_source()), options: nil) } catch {
+        do { library = try device.makeLibrary(source: String(cString: sol_shader_source()), options: nil) } catch {
             throw RenderError.shaders(error.localizedDescription)
         }
     }
@@ -151,8 +151,8 @@ struct Tables {
 
     init?(_ family: Family, _ shaders: Shaders) throws {
         guard family != .depth else { return nil }
-        kernel = try shaders.kernel("hg_\(family.rawValue)_tables")
-        count = Int(family == .ridges ? HG_TABLE_OUTLINES : HG_TABLE)
+        kernel = try shaders.kernel("sol_\(family.rawValue)_tables")
+        count = Int(family == .ridges ? SOL_TABLE_OUTLINES : SOL_TABLE)
     }
 
     func buffer() throws -> MTLBuffer {

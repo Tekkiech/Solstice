@@ -2,7 +2,7 @@
 // Depth Gradient: openings nested one behind the other, with the light at the far end.
 
 /// Distance from the rim of opening k (0 the nearest), negative inside the opening.
-static float rimDistance(float2 p, float k, constant HGScene &s, thread float2 &outward) {
+static float rimDistance(float2 p, float k, constant SolScene &s, thread float2 &outward) {
     uint seed = s.seed * 17u + 3u;
     float n = float(s.layers);
     float z = k / n;
@@ -23,7 +23,7 @@ static float rimDistance(float2 p, float k, constant HGScene &s, thread float2 &
 
 struct Depth {
     static constant bool knowsSharp = true;
-    static float3 shade(float2 p, float pixel, constant HGScene &s, Table, thread bool &sharp) {
+    static float3 shade(float2 p, float pixel, constant SolScene &s, Table, thread bool &sharp) {
         int n = int(s.layers);
         float3 light = 0;
         float through = 1;   // how much of what lies behind still shows

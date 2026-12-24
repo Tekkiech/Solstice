@@ -13,10 +13,10 @@ enum UpdateInstaller {
     /// Why this copy cannot replace itself, or nil if it can.
     static let blocker: String? = {
         let app = Bundle.main.bundleURL, manager = FileManager.default
-        if app.path.contains("/AppTranslocation/") { return "Move HorizonGlass to Applications to install updates from here." }
+        if app.path.contains("/AppTranslocation/") { return "Move Solstice to Applications to install updates from here." }
         guard ownRequirement() != nil else { return "This copy is signed ad-hoc, so it cannot check an update’s signature." }
         guard manager.isWritableFile(atPath: app.deletingLastPathComponent().path), manager.isWritableFile(atPath: app.path) else {
-            return "HorizonGlass has no permission to replace itself in \(app.deletingLastPathComponent().path)."
+            return "Solstice has no permission to replace itself in \(app.deletingLastPathComponent().path)."
         }
         return nil
     }()
@@ -68,7 +68,7 @@ enum UpdateInstaller {
             throw Failure("The download has no app in it.")
         }
         guard info["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier, info["CFBundleShortVersionString"] as? String == version else {
-            throw Failure("The download is not HorizonGlass \(version).")
+            throw Failure("The download is not Solstice \(version).")
         }
         guard let requirement = ownRequirement() else { throw Failure("This copy cannot check signatures.") }
         var code: SecStaticCode?
@@ -79,7 +79,7 @@ enum UpdateInstaller {
         }
         guard status == errSecSuccess else {
             Log.write("update: signature check failed: \(status)")
-            throw Failure("The download is not signed with the HorizonGlass release certificate.")
+            throw Failure("The download is not signed with the Solstice release certificate.")
         }
         removeQuarantine(app)  // unpacked files inherit the archive's flag. Ours has none, but make sure
         return app

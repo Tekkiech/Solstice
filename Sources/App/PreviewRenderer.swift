@@ -15,7 +15,7 @@ final class PreviewRenderer: @unchecked Sendable {
     }
 
     private let renderer: WallpaperRenderer
-    private let queue = DispatchQueue(label: "tech.tekkiech.horizonglass.preview", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "tech.tekkiech.solstice.preview", qos: .userInitiated)
     private let lock = NSLock()
     private var waiting: Request?
     private var busy = false
@@ -53,7 +53,7 @@ final class PreviewRenderer: @unchecked Sendable {
 final class Thumbnails {
     nonisolated static let size = PixelSize(256, 144)
 
-    private let queue = DispatchQueue(label: "tech.tekkiech.horizonglass.thumbnails", qos: .utility)
+    private let queue = DispatchQueue(label: "tech.tekkiech.solstice.thumbnails", qos: .utility)
     private var images: [Moment: CGImage] = [:]
     private var asked: Set<Moment> = []
 

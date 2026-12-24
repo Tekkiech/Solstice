@@ -4,7 +4,7 @@
 // meet without a seam.
 
 /// Film grain at a pixel, the same size on screen at any resolution.
-static float grainAt(uint2 px, constant HGScene &s) {
+static float grainAt(uint2 px, constant SolScene &s) {
     float2 g = float2(px) * (2160.0 / s.imageSize.y);
     return 0.65 * noise(g * 0.83, 9001) + 0.35 * noise(g * 0.41 + 50, 9002);
 }
@@ -12,7 +12,7 @@ static float grainAt(uint2 px, constant HGScene &s) {
 /// The display's colour at a pixel, with the noise that hides rounding to 10 bits. `sparing` takes one sample
 /// where a family says that nothing sharp is near.
 template <typename Family>
-static float3 colour(uint2 px, float grain, bool sparing, constant HGScene &s, Table table) {
+static float3 colour(uint2 px, float grain, bool sparing, constant SolScene &s, Table table) {
     float pixel = 1 / s.imageSize.y;
     float3 sum = 0;
     uint count = s.samples;
@@ -38,27 +38,27 @@ static float3 colour(uint2 px, float grain, bool sparing, constant HGScene &s, T
     return c * 1023 + (a - b);
 }
 
-#define HG_KERNEL(name, Family) \
-kernel void name(constant HGScene &scene [[buffer(0)]], constant HGTile &tile [[buffer(1)]], \
+#define SOL_KERNEL(name, Family) \
+kernel void name(constant SolScene &scene [[buffer(0)]], constant SolTile &tile [[buffer(1)]], \
                  device uint *out [[buffer(2)]], Table table [[buffer(3)]], uint2 at [[thread_position_in_grid]]) { \
     uint2 px = tile.origin + at; \
     float grain = scene.grain > 0 ? grainAt(px, scene) : 0; \
     uint3 v = uint3(clamp(colour<Family>(px, grain, false, scene, table) + 0.5, 0.0, 1023.0)); \
     out[at.y * tile.stride + at.x] = 3u << 30 | v.r << 20 | v.g << 10 | v.b; \
 } \
-kernel void name##_live(constant HGScene &scene [[buffer(0)]], constant HGTile &tile [[buffer(1)]], Table table [[buffer(3)]], \
+kernel void name##_live(constant SolScene &scene [[buffer(0)]], constant SolTile &tile [[buffer(1)]], Table table [[buffer(3)]], \
                         texture2d<float, access::write> out [[texture(0)]], texture2d<float, access::read> grain [[texture(1)]], \
                         uint2 at [[thread_position_in_grid]]) { \
     out.write(float4(colour<Family>(tile.origin + at, grain.read(at).x, true, scene, table) / 1023, 1), at); \
 }
 
 /// The grain of a whole picture, for drawing it many times.
-kernel void hg_grain(constant HGScene &scene [[buffer(0)]], constant HGTile &tile [[buffer(1)]],
+kernel void sol_grain(constant SolScene &scene [[buffer(0)]], constant SolTile &tile [[buffer(1)]],
                      texture2d<float, access::write> out [[texture(1)]], uint2 at [[thread_position_in_grid]]) {
     out.write(grainAt(tile.origin + at, scene), at);
 }
 
-HG_KERNEL(hg_horizon, Horizon)
-HG_KERNEL(hg_ridges, Ridges)
-HG_KERNEL(hg_depth, Depth)
-HG_KERNEL(hg_crests, Crests)
+SOL_KERNEL(sol_horizon, Horizon)
+SOL_KERNEL(sol_ridges, Ridges)
+SOL_KERNEL(sol_depth, Depth)
+SOL_KERNEL(sol_crests, Crests)

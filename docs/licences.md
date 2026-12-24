@@ -1,6 +1,6 @@
 # Licences
 
-HorizonGlass is GPL-3.0-or-later. It has no third-party code and no dependencies beyond macOS.
+Solstice is GPL-3.0-or-later. It has no third-party code and no dependencies beyond macOS.
 
 ## Projects read
 

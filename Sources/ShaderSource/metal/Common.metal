@@ -76,33 +76,33 @@ static float3 encode(float3 c) {
 }
 
 /// Far, middle and near body colours as one ramp. t from 0 (far) to 1 (near).
-static float3 body(float t, constant HGScene &s) {
+static float3 body(float t, constant SolScene &s) {
     t = saturate(t);
     return t < 0.5 ? mix(s.farBody.xyz, s.midBody.xyz, smoothstep(0.0, 0.5, t))
                    : mix(s.midBody.xyz, s.nearBody.xyz, smoothstep(0.5, 1.0, t));
 }
 
-static float aspect(constant HGScene &s) { return s.imageSize.x / s.imageSize.y; }
+static float aspect(constant SolScene &s) { return s.imageSize.x / s.imageSize.y; }
 
 // MARK: Movement
 
 /// A slow swing around the still picture. It does not repeat, because its two parts never come round
 /// together. `i` sets neighbours apart, so they follow one another.
-static float sway(float i, constant HGScene &s) {
+static float sway(float i, constant SolScene &s) {
     return s.life * (0.62 * sin(s.sway.x + i) + 0.38 * sin(s.sway.y + 1.7 * i));
 }
 
 // MARK: Sky
 
 /// The backdrop without the sun, Oklab.
-static float3 backdrop(float y, constant HGScene &s) {
+static float3 backdrop(float y, constant SolScene &s) {
     float e = saturate((y - s.horizon) / (1 - s.horizon));
     float3 c = mix(s.lower.xyz, s.upper.xyz, smoothstep(-0.12, 0.55, e));
     return mix(c, s.zenith.xyz, smoothstep(0.30, 1.15, e));
 }
 
 /// Light around the sun, linear. Wider than tall close to the horizon, as low light is.
-static float3 sunlight(float2 p, constant HGScene &s) {
+static float3 sunlight(float2 p, constant SolScene &s) {
     float2 d = p - s.sun;
     float low = 1 - saturate((p.y - s.horizon) * 2.2);
     d.x *= mix(1.0, 0.58, low);
@@ -112,7 +112,7 @@ static float3 sunlight(float2 p, constant HGScene &s) {
 }
 
 /// Stars, brighter ones rarer. `pixel` is the size of one pixel, so small previews do not lose them.
-static float stars(float2 p, float pixel, constant HGScene &s) {
+static float stars(float2 p, float pixel, constant SolScene &s) {
     float total = 0;
     for (int layer = 0; layer < 2; layer++) {
         float cells = layer == 0 ? 26.0 : 58.0;

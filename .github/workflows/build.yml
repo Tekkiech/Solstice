@@ -53,7 +53,7 @@ jobs:
         run: |
           mkdir -p build
           xcodegen -q
-          xcodebuild test -scheme HorizonGlass -destination 'platform=macOS,arch=arm64' \
+          xcodebuild test -scheme Solstice -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath build/DerivedData > build/test.log 2>&1 || { tail -80 build/test.log; exit 1; }
           grep -E "Executed [0-9]+ test" build/test.log | tail -1
           # A test that could not run here is no proof. Say so where it is seen.
@@ -98,7 +98,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: HorizonGlass
+          name: Solstice
           path: build/dist/*.zip*
           if-no-files-found: error
 
@@ -115,16 +115,16 @@ jobs:
           if [ -n "$LATEST" ]; then
             gh release download "$LATEST" --pattern '*-arm64.zip' --dir build/previous
             ditto -x -k build/previous/*.zip build/previous/app
-            codesign --verify --strict -R="$(requirement build/previous/app/HorizonGlass.app)" build/dist/HorizonGlass.app \
+            codesign --verify --strict -R="$(requirement build/previous/app/Solstice.app)" build/dist/Solstice.app \
               || { echo "The updater in $LATEST would refuse this build: it is signed with another certificate."; exit 1; }
           fi
 
           # On a manual run gh creates the tag at this commit; on a tag push it already exists.
           gh release create "v$VERSION" build/dist/*.zip build/dist/*.zip.sha256 \
-            --target "$GITHUB_SHA" --title "HorizonGlass $VERSION" --generate-notes \
+            --target "$GITHUB_SHA" --title "Solstice $VERSION" --generate-notes \
             $([ "$PRERELEASE" = true ] && echo --prerelease)
 
           # What users get, not what was built.
           gh release download "v$VERSION" --dir build/published
-          CERTIFICATE=$(requirement build/dist/HorizonGlass.app | sed -n 's/.*leaf = H"\([0-9a-f]*\)".*/\1/p')
-          scripts/check-release.sh "build/published/HorizonGlass-$VERSION-arm64.zip" "$VERSION" "${CERTIFICATE:?}"
+          CERTIFICATE=$(requirement build/dist/Solstice.app | sed -n 's/.*leaf = H"\([0-9a-f]*\)".*/\1/p')
+          scripts/check-release.sh "build/published/Solstice-$VERSION-arm64.zip" "$VERSION" "${CERTIFICATE:?}"

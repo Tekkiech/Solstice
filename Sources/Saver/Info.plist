@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>$(HG_NAME)</string>
+	<string>$(SOL_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -13,16 +13,16 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>$(HG_NAME)</string>
+	<string>$(SOL_NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>HGSupportFolder</key>
-	<string>$(HG_NAME)</string>
+	<key>SolSupportFolder</key>
+	<string>$(SOL_NAME)</string>
 	<key>NSPrincipalClass</key>
-	<string>$(HG_SAVER_CLASS)</string>
+	<string>$(SOL_SAVER_CLASS)</string>
 </dict>
 </plist>

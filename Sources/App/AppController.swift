@@ -64,7 +64,7 @@ final class AppController {
     @ObservationIgnored private var renderer: WallpaperRenderer?
     @ObservationIgnored private var previews: PreviewRenderer?
     @ObservationIgnored private let thumbnails = Thumbnails()
-    @ObservationIgnored private let exportQueue = DispatchQueue(label: "tech.tekkiech.horizonglass.export", qos: .userInitiated)
+    @ObservationIgnored private let exportQueue = DispatchQueue(label: "tech.tekkiech.solstice.export", qos: .userInitiated)
     @ObservationIgnored private let exportGroup = DispatchGroup()
     @ObservationIgnored private var control: ExportControl?
     @ObservationIgnored private let handover: Handover
@@ -73,7 +73,7 @@ final class AppController {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var cyclesLeft = 0
 
-    static let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "HorizonGlass"
+    static let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Solstice"
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
 
@@ -87,7 +87,7 @@ final class AppController {
         for option in options.unknown { Log.write("launch: option \(option) is not known") }
 
         // Drawing the interface for snapshots must not read or change anything of the user's.
-        scratch = options.rendersOnly ? FileManager.default.temporaryDirectory.appendingPathComponent("HorizonGlass-\(getpid())", isDirectory: true) : nil
+        scratch = options.rendersOnly ? FileManager.default.temporaryDirectory.appendingPathComponent("Solstice-\(getpid())", isDirectory: true) : nil
         let support = options.supportFolder ?? scratch ?? library.appendingPathComponent("Application Support/\(Self.appName)", isDirectory: true)
         let suite = options.defaultsSuite ?? scratch?.lastPathComponent
         defaults = suite.flatMap { UserDefaults(suiteName: $0) } ?? .standard
@@ -327,7 +327,7 @@ final class AppController {
         panel.canCreateDirectories = true
         panel.directoryURL = preferences.outputFolder
         panel.prompt = "Save Here"
-        panel.message = "Choose where HorizonGlass saves wallpapers."
+        panel.message = "Choose where Solstice saves wallpapers."
         NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK, let folder = panel.url { preferences.outputFolder = folder }
     }
@@ -392,7 +392,7 @@ final class AppController {
             list.append(Problem(id: "settings", text: "Settings file: \(settingsIssues[0])\(more)", fix: .openSettingsFile))
         }
         if opensAtLogin == .requiresApproval {
-            list.append(Problem(id: "login", text: "macOS is waiting for you to allow HorizonGlass in Login Items.", fix: .openLoginItems))
+            list.append(Problem(id: "login", text: "macOS is waiting for you to allow Solstice in Login Items.", fix: .openLoginItems))
         }
         return list
     }

@@ -2,7 +2,7 @@
 # Proves with the real app that it follows its settings file, exports correct wallpapers in bounded memory,
 # leaves nothing behind when an export is cancelled, killed, refused or fails, and draws every state of its interface.
 #
-# Needs: a fresh Debug build of the app and hgtool. No permissions, no network. Takes about a minute.
+# Needs: a fresh Debug build of the app and soltool. No permissions, no network. Takes about a minute.
 # Every instance gets folders and a preferences suite of its own. The last check proves that the user's own
 # settings, presets, pictures, preferences and wallpaper were not touched.
 # Does not cover: how anything looks or feels, System Settings, the real lid. See docs/checklist.md.
@@ -14,20 +14,20 @@ setopt NULL_GLOB
 zmodload zsh/datetime
 cd "$(dirname "$0")/.."
 PRODUCTS=$PWD/build/DerivedData/Build/Products/Debug
-APP=$PRODUCTS/HorizonGlass.app
-BIN=$APP/Contents/MacOS/HorizonGlass
-SAVER=$APP/Contents/PlugIns/HorizonGlass.saver
-TOOL=$PRODUCTS/hgtool
+APP=$PRODUCTS/Solstice.app
+BIN=$APP/Contents/MacOS/Solstice
+SAVER=$APP/Contents/PlugIns/Solstice.saver
+TOOL=$PRODUCTS/soltool
 VERSION=$(sed -nE 's/^ *MARKETING_VERSION: *"?([0-9.]+)"?.*/\1/p' project.yml | head -1)
 KEEP=0; [[ ${1:-} == --keep ]] && KEEP=1
 RUN=$$-$(date +%s)
-SUITE=HorizonGlassGate-$RUN
+SUITE=SolsticeGate-$RUN
 T=$(mktemp -d); mkdir $T/results; : > $T/pids
 BEGAN=$EPOCHREALTIME
 
-[[ -x $BIN && -x $TOOL ]] || { echo "No Debug build. Run: xcodegen && xcodebuild -scheme HorizonGlass -configuration Debug -derivedDataPath build/DerivedData -destination generic/platform=macOS build"; exit 2; }
+[[ -x $BIN && -x $TOOL ]] || { echo "No Debug build. Run: xcodegen && xcodebuild -scheme Solstice -configuration Debug -derivedDataPath build/DerivedData -destination generic/platform=macOS build"; exit 2; }
 NEWER=$(find Sources Resources Tools project.yml xcconfig -newer $BIN -type f ! -name Info.plist ! -path 'Sources/Saver/*' ! -path 'Resources/Saver/*' ! -path 'Tools/saverhost/*' | head -1)
-[[ -z $NEWER ]] && NEWER=$(find Sources/Saver Resources/Saver -newer $SAVER/Contents/MacOS/HorizonGlass -type f ! -name Info.plist | head -1)
+[[ -z $NEWER ]] && NEWER=$(find Sources/Saver Resources/Saver -newer $SAVER/Contents/MacOS/Solstice -type f ! -name Info.plist | head -1)
 [[ -n $NEWER ]] && { echo "The build is older than $NEWER. Build first."; exit 2; }
 
 cleanup() {
@@ -59,21 +59,23 @@ check()  { local what=$1; shift; "$@"; result $what $?; }
 stop()   { kill -TERM $PID; wait $PID; }
 wave()   { local name; for name in $@; do ( use $name; check_$name ) & done; wait $(jobs -p | grep -v '^\[') 2>/dev/null; wait; for name in $@; do cat $T/results/$name 2>/dev/null || echo "FAIL  $name reported nothing"; done | tee -a $T/all; }
 
-# What the user owns. Compared before and after.
+# What the user owns. Compared before and after. A copy of theirs that is running writes to its log meanwhile.
+THEIRS=$(pgrep -x Solstice)
 belongings() {
   local home=$HOME/Library dir
-  for dir in "$home/Application Support/HorizonGlass"{," dev"} "$home/Logs/HorizonGlass"{," dev"} "$HOME/Pictures/HorizonGlass"; do
+  for dir in "$home/Application Support/Solstice"{," dev"} "$home/Logs/Solstice"{," dev"} "$HOME/Pictures/Solstice"; do
+    [[ -n $THEIRS && $dir == */Logs/* ]] && continue
     [[ -d $dir ]] && find $dir -exec stat -f '%N %z %m' {} +
   done
-  ls $home/Preferences | grep -i horizonglass
-  for dir in tech.tekkiech.horizonglass{,.dev}; do defaults export $dir - 2>/dev/null | shasum; done
+  ls $home/Preferences | grep -i solstice
+  for dir in tech.tekkiech.solstice{,.dev}; do defaults export $dir - 2>/dev/null | shasum; done
   shasum $home/"Application Support/com.apple.wallpaper/Store/Index.plist" 2>/dev/null
 }
 
 # --- Checks
 
 check_live() { # started the way a user starts it
-  local conf=$T/$ME/support/HorizonGlass.conf text
+  local conf=$T/$ME/support/Solstice.conf text
   local -a a=("${(@0)$(flags --hour 17.6)}")
   open -n -g $APP --args "${(@)a:#}"
   check "starts, version $VERSION" wait_log "launch run=$RUN-$ME version=$VERSION " 10
@@ -138,7 +140,7 @@ check_sigterm() {
 check_crash() {
   run --export --export-size 6k --frames 24
   wait_log 'export frame 2/' 10; kill -KILL $PID; wait $PID 2>/dev/null
-  [[ -n $(print -r $OUT/.HorizonGlass-partial-*(D)) ]]; result "crash while drawing: leaves an unfinished folder" $?
+  [[ -n $(print -r $OUT/.Solstice-partial-*(D)) ]]; result "crash while drawing: leaves an unfinished folder" $?
   run; check "crash while drawing: the next launch removes it" wait_log 'sweep removed=1' 10
   check "crash while drawing: nothing left behind" empty
   stop
@@ -160,12 +162,12 @@ check_readonly() {
 check_refused() { # a sandbox rule gives the app the same error as clicking Don't Allow
   local -a a=("${(@0)$(flags --export --export-size 5k --frames 8)}")
   sandbox-exec -p "(version 1)(allow default)(deny file* (subpath \"${OUT:A}\"))" $BIN "${(@)a:#}" >/dev/null 2>&1 & PID=$!; echo $PID >> $T/pids
-  check "refused folder: says so and where to allow it" wait_log 'export failed after .*macOS does not let HorizonGlass save in .*Files & Folders' 5
+  check "refused folder: says so and where to allow it" wait_log 'export failed after .*macOS does not let Solstice save in .*Files & Folders' 5
   check "refused folder: nothing left behind" empty
   stop; result "refused folder: still quits cleanly" $?
 }
 check_full() { # a real disk with 12 MB
-  hdiutil create -quiet -size 12m -fs HFS+ -volname HorizonGlassGate $T/small.dmg && mkdir -p $T/small && hdiutil attach -quiet -nobrowse -mountpoint $T/small $T/small.dmg
+  hdiutil create -quiet -size 12m -fs HFS+ -volname SolsticeGate $T/small.dmg && mkdir -p $T/small && hdiutil attach -quiet -nobrowse -mountpoint $T/small $T/small.dmg
   result "full disk: test disk" $?
   OUT=$T/small/out; mkdir -p $OUT
   run --export --export-size 5k --frames 8
@@ -195,7 +197,7 @@ check_drags() {
   grep 'drag FAILED' $LOG | cut -c26- >> $T/results/$ME
 }
 handover() { # from the screen saver to the desktop, played behind the wallpaper
-  print "family=$1" > $T/$ME/support/HorizonGlass.conf
+  print "family=$1" > $T/$ME/support/Solstice.conf
   run --test-handover $T/handover-$1; wait $PID; result "handover, $1: runs" $?
   has 'handover: first picture after [0-9]{1,2} ms'; result "handover, $1: first picture at once" $? "$(value 'first picture after ([0-9]+)') ms"
   has 'handover: at rest pictures=[0-9]{3}'; result "handover, $1: moves, then comes to rest" $? "$(value 'at rest pictures=([0-9]+)') pictures"
@@ -206,14 +208,14 @@ handover() { # from the screen saver to the desktop, played behind the wallpaper
 check_handover_fast() { handover crests; }
 check_handover_slow() { handover horizon; }
 saver_copy() { # saver_copy <family>: a screen saver that shows this family, and its path
-  local folder=$T/$ME/$1; local copy="$folder/HorizonGlass dev.saver"  # the name it gets when it is installed
+  local folder=$T/$ME/$1; local copy="$folder/Solstice dev.saver"  # the name it gets when it is installed
   mkdir -p $folder && ditto $SAVER "$copy" && print "family=$1\nlatitude=45" > "$folder/Screen Saver.conf"
-  /usr/libexec/PlistBuddy -c "Set :HGSupportFolder $folder" "$copy/Contents/Info.plist" && codesign --force --sign - "$copy" 2>/dev/null && print -r -- "$copy"
+  /usr/libexec/PlistBuddy -c "Set :SolSupportFolder $folder" "$copy/Contents/Info.plist" && codesign --force --sign - "$copy" 2>/dev/null && print -r -- "$copy"
 }
 check_saver() { # how the screen saver starts and what it leaves behind, in a sandbox like macOS's
   local host=${BIN:h:h:h:h}/SaverHost.app/Contents/MacOS/SaverHost family film first one six
   local -a said
-  [[ $(lipo -archs $SAVER/Contents/MacOS/HorizonGlass) == "arm64 arm64e" ]]; result "saver: built for macOS's screen saver process too" $?
+  [[ $(lipo -archs $SAVER/Contents/MacOS/Solstice) == "arm64 arm64e" ]]; result "saver: built for macOS's screen saver process too" $?
   for family in horizon ridges depth; do ( print "$family $($host "$(saver_copy $family)" film 2>/dev/null | head -1)" > $T/$ME/$family.film ) & done; wait
   # Side by side they are slow to start, so the camera may miss the empty window.
   for family in horizon ridges depth; do film=$(<$T/$ME/$family.film); [[ $film == *W* && $film != *K* ]]; result "saver, $family: starts with the wallpaper, not with black" $? "${film#* }"; done
@@ -221,17 +223,17 @@ check_saver() { # how the screen saver starts and what it leaves behind, in a sa
   [[ $film == G*W* && $film != *K* ]]; result "saver, crests: starts with the wallpaper, not with black" $? "$film"
   first=${${film#*W from +}%% ms*}; [[ $first == <-> ]] && (( first < 200 )); result "saver, crests: shows it at once" $? "$first ms"
   one=${${said[2]#memory }%% MB*} six=${${said[2]#*run, }%% MB*}; [[ $one == <-> && $six == <-> ]] && (( six < one + 20 )); result "saver: old views give back their memory" $? "$one MB after one run, $six MB after six"
-  rm -rf ~/Library/Containers/tech.tekkiech.horizonglass.saverhost
+  rm -rf ~/Library/Containers/tech.tekkiech.solstice.saverhost
 }
 check_installer() { # "Use as Screen Saver" and "Remove", into a folder of its own
   local folder=$T/$ME/savers copy before
-  copy="$folder/HorizonGlass dev.saver"
+  copy="$folder/Solstice dev.saver"
   run --saver-dir $folder; wait_log 'gpu .* ready=' 10; stop
   [[ ! -e $folder ]]; result "installer: does nothing unasked" $?
   run --saver-dir $folder --test-use-saver; check "installer: installs" wait_log 'saver: installed family=horizon' 10; stop
   diff -rq $SAVER "$copy" >/dev/null && codesign --verify --strict "$copy" 2>/dev/null; result "installer: complete and with a valid signature" $?
   grep -q '^family=horizon' "$T/$ME/support/Screen Saver.conf"; result "installer: told it what to show" $?
-  before=$(stat -f %m "$copy"); print 'family=crests' > $T/$ME/support/HorizonGlass.conf
+  before=$(stat -f %m "$copy"); print 'family=crests' > $T/$ME/support/Solstice.conf
   run --saver-dir $folder --test-use-saver; check "installer: changes the look" wait_log 'saver: changed family=crests' 10; stop
   grep -q '^family=crests' "$T/$ME/support/Screen Saver.conf" && [[ $(stat -f %m "$copy") == $before ]]; result "installer: without copying anything again" $?
   print old > "$copy/Contents/Resources/old"

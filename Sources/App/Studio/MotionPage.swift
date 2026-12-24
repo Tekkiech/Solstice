@@ -9,11 +9,11 @@ struct MotionPage: View {
         VStack(spacing: 18) {
             if let saver = controller.saver {
                 installed(saver)
-                PageSection(title: "When You Come Back", note: "The picture keeps moving for a few seconds and settles into your wallpaper. For this, HorizonGlass has to be open, and your wallpaper has to have the same look as the screen saver.") {
+                PageSection(title: "When You Come Back", note: "The picture keeps moving for a few seconds and settles into your wallpaper. For this, Solstice has to be open, and your wallpaper has to have the same look as the screen saver.") {
                     Toggle("Come to rest on the desktop", isOn: $controller.preferences.settlesOnDesktop)
                 }
             } else {
-                PageSection(title: "Screen Saver", note: "HorizonGlass adds it to the screen savers of your Mac. You choose it in System Settings, and you can remove it here again.") {
+                PageSection(title: "Screen Saver", note: "Solstice adds it to the screen savers of your Mac. You choose it in System Settings, and you can remove it here again.") {
                     Text("Your wallpaper, slowly moving while you are away. It starts from the picture on your desktop and has the same light.")
                         .font(.callout).fixedSize(horizontal: false, vertical: true)
                     useButton("Use as Screen Saver")

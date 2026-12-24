@@ -11,7 +11,7 @@ setopt NULL_GLOB
 zmodload zsh/datetime
 cd "$(dirname "$0")/.."
 T=$(mktemp -d); T=${T:A}
-ID=tech.tekkiech.horizonglass.updatetest
+ID=tech.tekkiech.solstice.updatetest
 KC=$T/test.keychain-db
 mkdir $T/results
 BEGAN=$EPOCHREALTIME
@@ -43,14 +43,14 @@ distinguished_name = dn
 x509_extensions = ext
 prompt = no
 [dn]
-CN = HorizonGlass
+CN = Solstice
 [ext]
 basicConstraints = critical, CA:false
 keyUsage = critical, digitalSignature
 extendedKeyUsage = critical, codeSigning
 CNF
   ) 2>/dev/null
-  /usr/bin/openssl pkcs12 -export -inkey $T/$1.key -in $T/$1.pem -name HorizonGlass -out $T/$1.p12 -passout pass:test
+  /usr/bin/openssl pkcs12 -export -inkey $T/$1.key -in $T/$1.pem -name Solstice -out $T/$1.p12 -passout pass:test
 }
 sha1() { /usr/bin/openssl x509 -in $T/$1.pem -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :; }
 certificate ours; certificate theirs
@@ -64,17 +64,17 @@ typeset -A SIGNER=(ours $(sha1 ours) theirs $(sha1 theirs) adhoc -)
 # --- Cases
 
 copy_as() { # copy_as <folder> <version> <ours|theirs|adhoc>
-  mkdir -p $1 && ditto $T/dist/HorizonGlass.app $1/HorizonGlass.app
-  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $ID.$ME" -c "Set :CFBundleShortVersionString $2" $1/HorizonGlass.app/Contents/Info.plist
-  codesign --force --keychain $KC --sign $SIGNER[$3] $1/HorizonGlass.app 2>/dev/null
+  mkdir -p $1 && ditto $T/dist/Solstice.app $1/Solstice.app
+  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $ID.$ME" -c "Set :CFBundleShortVersionString $2" $1/Solstice.app/Contents/Info.plist
+  codesign --force --keychain $KC --sign $SIGNER[$3] $1/Solstice.app 2>/dev/null
 }
 start() { # start <case> <signer of the installed copy> <signer of the download> [wrong checksum]
-  ME=$1 LOG=$T/$1/log/live.log APP=$T/$1/Applications/HorizonGlass.app
-  local feed=$T/$ME/feed name=HorizonGlass-9.0.0-arm64.zip
+  ME=$1 LOG=$T/$1/log/live.log APP=$T/$1/Applications/Solstice.app
+  local feed=$T/$ME/feed name=Solstice-9.0.0-arm64.zip
   mkdir -p $T/$ME/{support,log,out}
   copy_as $T/$ME/Applications 8.0.0 $2
   copy_as $feed 9.0.0 $3
-  ( cd $feed && ditto -c -k --keepParent HorizonGlass.app $name && shasum -a 256 $name > $name.sha256 && rm -rf HorizonGlass.app )
+  ( cd $feed && ditto -c -k --keepParent Solstice.app $name && shasum -a 256 $name > $name.sha256 && rm -rf Solstice.app )
   [[ -n ${4:-} ]] && echo "$(printf '0%.0s' {1..64})  $name" > $feed/$name.sha256
   cat > $feed/latest.json <<JSON
 {"tag_name": "v9.0.0", "html_url": "https://example.invalid/", "draft": false, "prerelease": false, "assets": [
@@ -91,8 +91,8 @@ refused() { # refused <log pattern> <what>
   [[ $(grep -c ' launch run=' $LOG) == 1 ]] && kill -0 $(sed -nE 's/.* launch run=.* pid=([0-9]+) .*/\1/p' $LOG) 2>/dev/null; result "and still running" $?
 }
 case_checksum() { start checksum ours ours wrong; refused 'install of 9\.0\.0 failed: .*does not match its checksum' "a wrong checksum is refused"; }
-case_unsigned() { start unsigned ours adhoc; refused 'install of 9\.0\.0 failed: .*not signed with the HorizonGlass release certificate' "an ad-hoc signed download is refused"; }
-case_impostor() { start impostor ours theirs; refused 'install of 9\.0\.0 failed: .*not signed with the HorizonGlass release certificate' "a certificate with the same name but another key is refused"; }
+case_unsigned() { start unsigned ours adhoc; refused 'install of 9\.0\.0 failed: .*not signed with the Solstice release certificate' "an ad-hoc signed download is refused"; }
+case_impostor() { start impostor ours theirs; refused 'install of 9\.0\.0 failed: .*not signed with the Solstice release certificate' "a certificate with the same name but another key is refused"; }
 case_homemade() { start homemade adhoc ours; refused 'cannot install 9\.0\.0: This copy is signed ad-hoc' "a copy that cannot check signatures does not try"; }
 case_release() {
   start release ours ours
@@ -103,7 +103,7 @@ case_release() {
   (( ${#pids} == 2 )) && ! kill -0 $pids[1] 2>/dev/null && kill -0 $pids[2] 2>/dev/null; result "the old copy has quit, the new one runs" $?
   [[ $(version $APP) == 9.0.0 ]] && codesign --verify --strict $APP 2>/dev/null; result "the app on disk is 9.0.0 with a valid signature" $?
   [[ -z $(xattr -r $APP 2>/dev/null | grep quarantine) ]]; result "no quarantine flag, so no Open Anyway" $?
-  [[ $(ls $T/$ME/Applications) == HorizonGlass.app ]]; result "nothing left next to it" $?
+  [[ $(ls $T/$ME/Applications) == Solstice.app ]]; result "nothing left next to it" $?
 }
 CASES=(checksum unsigned impostor homemade release)
 for name in $CASES; do ( case_$name ) & done; wait

@@ -109,7 +109,7 @@ struct UpdateRow: View {
                     Spacer()
                     Link("Download", destination: update.page)
                 case .idle:
-                    Text("HorizonGlass \(update.version) is available").font(.callout)
+                    Text("Solstice \(update.version) is available").font(.callout)
                     Spacer()
                     if updates.canInstall {
                         Button("Install") { updates.installAvailable() }.controlSize(.small)

@@ -57,7 +57,7 @@ public final class WallpaperRenderer: @unchecked Sendable {
         self.queue = queue
         deviceName = device.name
         let shaders = try Shaders(device)
-        pipelines = try Dictionary(uniqueKeysWithValues: Family.allCases.map { ($0, try shaders.kernel("hg_\($0.rawValue)")) })
+        pipelines = try Dictionary(uniqueKeysWithValues: Family.allCases.map { ($0, try shaders.kernel("sol_\($0.rawValue)")) })
         tables = try Dictionary(uniqueKeysWithValues: Family.allCases.compactMap { family in try Tables(family, shaders).map { (family, $0) } })
         setupSeconds = start.duration(to: .now).seconds
     }
@@ -77,7 +77,7 @@ public final class WallpaperRenderer: @unchecked Sendable {
         let tables = tables[moment.look.family], table = try tables?.buffer()
         if let tables, let table {
             stats.gpu += try run {
-                $0.setBytes(&scene, length: MemoryLayout<HGScene>.stride, index: 0)
+                $0.setBytes(&scene, length: MemoryLayout<SolScene>.stride, index: 0)
                 $0.setBuffer(table, offset: 0, index: 3)
                 tables.fill($0)
             }
@@ -86,11 +86,11 @@ public final class WallpaperRenderer: @unchecked Sendable {
             for x in stride(from: 0, to: size.width, by: side) {
                 if isCancelled() { throw RenderError.cancelled }
                 let width = min(side, size.width - x), height = min(side, size.height - y)
-                var part = HGTile(origin: SIMD2(UInt32(x), UInt32(y)), stride: UInt32(side), reserved: 0)
+                var part = SolTile(origin: SIMD2(UInt32(x), UInt32(y)), stride: UInt32(side), reserved: 0)
                 let seconds = try run {
                     $0.setComputePipelineState(pipeline)
-                    $0.setBytes(&scene, length: MemoryLayout<HGScene>.stride, index: 0)
-                    $0.setBytes(&part, length: MemoryLayout<HGTile>.stride, index: 1)
+                    $0.setBytes(&scene, length: MemoryLayout<SolScene>.stride, index: 0)
+                    $0.setBytes(&part, length: MemoryLayout<SolTile>.stride, index: 1)
                     $0.setBuffer(buffer, offset: 0, index: 2)
                     $0.setBuffer(table, offset: 0, index: 3)
                     $0.dispatch(width, height, pipeline)

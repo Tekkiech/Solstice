@@ -15,7 +15,7 @@ struct LightPage: View {
                 still("Light", "sun.max.fill", .yellow, \.lightHour)
                 still("Dark", "moon.fill", .indigo, \.darkHour)
             }
-            PageSection(title: "Latitude", note: "Decides how high the sun climbs in the file, and can be worked out from it. The first guess is the city your time zone is named after. HorizonGlass never asks for your location.") {
+            PageSection(title: "Latitude", note: "Decides how high the sun climbs in the file, and can be worked out from it. The first guess is the city your time zone is named after. Solstice never asks for your location.") {
                 ValueSlider(title: "Latitude", value: $controller.preferences.latitude, range: Preferences.latitudes, step: 1, standard: HomeLatitude.estimate(), format: Self.latitude)
             }
         }

@@ -43,7 +43,7 @@ repeat the two checks at the end of this page.
 ```
 
 **`apple_desktop:h24`**, by the clock: the same with `ti = ( { t = <fraction of the day>; i = …; } )` in
-place of `si`. HorizonGlass does not write this one.
+place of `si`. Solstice does not write this one.
 
 ## How each was confirmed
 
@@ -75,9 +75,9 @@ Dark (Still).
 ## Where the references disagree
 
 - **`ap` in a solar file.** timewall treats it as optional; wallpapper writes it only when asked.
-  HorizonGlass always writes it, so Light (Still) and Dark (Still) have something to show.
+  Solstice always writes it, so Light (Still) and Dark (Still) have something to show.
 - **Picking a frame.** macOS's rule is not published. timewall splits the day into rising and setting by
-  azimuth, then takes the nearest altitude. HorizonGlass writes both numbers from one real solar day, so
+  azimuth, then takes the nearest altitude. Solstice writes both numbers from one real solar day, so
   either reading gives the right frame.
 - **Memory.** wallpapper loads every frame, then finalizes. At 6K that is 81 MB per frame at 8 bits. See
   `findings.md`.
@@ -86,7 +86,7 @@ Dark (Still).
 
 ```sh
 strings -a /System/Library/ExtensionKit/Extensions/WallpaperImageExtension.appex/Contents/MacOS/WallpaperImageExtension | grep apple_desktop
-hgtool inspect "/System/Library/Desktop Pictures/Sonoma.heic"
+soltool inspect "/System/Library/Desktop Pictures/Sonoma.heic"
 ```
 
 The first should list `apr`, `h24` and `solar`. The second should print an appearance tag with light 0

@@ -39,9 +39,9 @@ enum MenuBarIcon {
         }
         image.isTemplate = true
         image.accessibilityDescription = switch state {
-        case .ready: "HorizonGlass"
-        case .exporting: "HorizonGlass, drawing a wallpaper"
-        case .problem: "HorizonGlass, needs attention"
+        case .ready: "Solstice"
+        case .exporting: "Solstice, drawing a wallpaper"
+        case .problem: "Solstice, needs attention"
         }
         return image
     }

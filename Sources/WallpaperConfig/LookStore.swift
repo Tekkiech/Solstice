@@ -1,6 +1,6 @@
 import Foundation
 
-/// The settings file, HorizonGlass.conf in the app's support folder. The app writes it a moment after
+/// The settings file, Solstice.conf in the app's support folder. The app writes it a moment after
 /// the last change; anyone else can write it too, and the app follows.
 ///
 /// Two watchers are needed. The folder's sees atomic saves, where a new file is renamed over the old
@@ -15,7 +15,7 @@ public final class LookStore: @unchecked Sendable {
     public let folder: URL
     public let url: URL
 
-    private let queue = DispatchQueue(label: "tech.tekkiech.horizonglass.settings")
+    private let queue = DispatchQueue(label: "tech.tekkiech.solstice.settings")
     // Everything below is only used on `queue`.
     private var text: String?            // the file as last read or written
     private var known = Look()           // the look in that text
@@ -28,7 +28,7 @@ public final class LookStore: @unchecked Sendable {
 
     public init(folder: URL) {
         self.folder = folder
-        url = folder.appendingPathComponent("HorizonGlass.conf")
+        url = folder.appendingPathComponent("Solstice.conf")
     }
 
     /// Reads the file, writing a commented one first if there is none.

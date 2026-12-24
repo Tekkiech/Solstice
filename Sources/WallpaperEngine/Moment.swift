@@ -46,7 +46,7 @@ public struct Moment: Hashable, Sendable {
 
     var palette: Palette { Palette.at(altitude: sun.altitude, evening: evening, look: look) }
 
-    func scene(size: PixelSize, samples: Int) -> HGScene {
+    func scene(size: PixelSize, samples: Int) -> SolScene {
         let palette = palette
         let aspect = Double(size.width) / Double(size.height)
         let side = (mirrored ? -1.0 : 1.0) * (evening * 2 - 1)
@@ -56,7 +56,7 @@ public struct Moment: Hashable, Sendable {
             : look.horizon + sun.altitude / 36
         let night = min(max((-sun.altitude - 6) / 10, 0), 1)
 
-        var scene = HGScene()
+        var scene = SolScene()
         scene.zenith = palette[.zenith]
         scene.upper = palette[.upper]
         scene.lower = palette[.lower]

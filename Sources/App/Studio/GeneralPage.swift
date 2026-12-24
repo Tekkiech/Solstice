@@ -10,7 +10,7 @@ struct GeneralPage: View {
                 Toggle("Open at login", isOn: Binding(get: { controller.opensAtLogin == .enabled || controller.opensAtLogin == .requiresApproval },
                                                       set: { controller.setOpensAtLogin($0) }))
             }
-            PageSection(title: "Updates", note: "Asks GitHub for the latest version at launch and once a day. Nothing about you or your Mac is sent. HorizonGlass goes online for nothing else.") {
+            PageSection(title: "Updates", note: "Asks GitHub for the latest version at launch and once a day. Nothing about you or your Mac is sent. Solstice goes online for nothing else.") {
                 Toggle("Check for updates", isOn: $controller.preferences.checksForUpdates)
                 HStack {
                     Button("Check Now") { Task { await controller.updates.check() } }.disabled(controller.updates.checking)
@@ -28,7 +28,7 @@ struct GeneralPage: View {
                 .controlSize(.small)
             }
             PageSection(title: "\(AppController.appName) \(AppController.version) (\(AppController.build))", note: "Free software under the GNU General Public License, version 3 or later. It comes with no warranty.") {
-                Link("Source code and help", destination: URL(string: "https://github.com/Tekkiech/HorizonGlass")!).font(.callout)
+                Link("Source code and help", destination: URL(string: "https://github.com/Tekkiech/Solstice")!).font(.callout)
             }
         }
     }

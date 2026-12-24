@@ -104,7 +104,7 @@ extension Look {
 
     /// A new settings file, with an explanation of every key.
     static let template = """
-        # HorizonGlass: what the wallpaper looks like.
+        # Solstice: what the wallpaper looks like.
         # The app watches this file. Save it and the preview follows.
         # Presets, in the folder next to it, have the same format. Lines the app does not know are kept.
 

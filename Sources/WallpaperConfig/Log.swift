@@ -1,7 +1,7 @@
 import Foundation
 import os
 
-/// Text log, one line per event with its numbers: ~/Library/Logs/HorizonGlass/live.log. Any thread.
+/// Text log, one line per event with its numbers: ~/Library/Logs/Solstice/live.log. Any thread.
 /// Until `open` is called (tools and tests never do) lines go to standard error.
 public enum Log {
     private static let file = OSAllocatedUnfairLock<URL?>(initialState: nil)

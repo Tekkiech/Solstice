@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>$(HG_NAME)</string>
+	<string>$(SOL_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -20,19 +20,19 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>HGUpdateRepository</key>
-	<string>Tekkiech/HorizonGlass</string>
+	<key>SolUpdateRepository</key>
+	<string>Tekkiech/Solstice</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>HorizonGlass saves the wallpapers you export here, because you chose this folder.</string>
+	<string>Solstice saves the wallpapers you export here, because you chose this folder.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>HorizonGlass saves the wallpapers you export here, because you chose this folder.</string>
+	<string>Solstice saves the wallpapers you export here, because you chose this folder.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>HorizonGlass saves the wallpapers you export here, because you chose this folder.</string>
+	<string>Solstice saves the wallpapers you export here, because you chose this folder.</string>
 	<key>NSNetworkVolumesUsageDescription</key>
-	<string>HorizonGlass saves the wallpapers you export here, because you chose this server.</string>
+	<string>Solstice saves the wallpapers you export here, because you chose this server.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>HorizonGlass saves the wallpapers you export here, because you chose this disk.</string>
+	<string>Solstice saves the wallpapers you export here, because you chose this disk.</string>
 </dict>
 </plist>

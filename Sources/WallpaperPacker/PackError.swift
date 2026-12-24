@@ -19,7 +19,7 @@ public enum PackError: LocalizedError, Equatable {
         case .cannotWrite(let folder, let reason):
             "Nothing can be saved in \(folder): \(reason) Choose another folder in Export."
         case .notAllowed(let folder):
-            "macOS does not let HorizonGlass save in \(folder). Allow it in System Settings › Privacy & Security › Files & Folders, or choose another folder in Export."
+            "macOS does not let Solstice save in \(folder). Allow it in System Settings › Privacy & Security › Files & Folders, or choose another folder in Export."
         case .diskFull(let needed, let free):
             "Not enough disk space: drawing needs \(size(needed)) for a moment, and \(size(free)) is free. Choose fewer pictures or free some space."
         case .folderFull(let folder, let needed, let free):

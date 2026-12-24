@@ -1,4 +1,4 @@
 module ShaderSource {
-    header "HGShaders.h"
+    header "SolShaders.h"
     export *
 }

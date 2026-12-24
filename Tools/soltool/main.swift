@@ -131,7 +131,7 @@ let options = Options(Array(CommandLine.arguments.dropFirst(2)))
 do {
     switch CommandLine.arguments.dropFirst().first {
     case "render":
-        guard let out = options.plain.first else { fail("hgtool render <out.png> [--family f] [--hour h] [--size WxH] …") }
+        guard let out = options.plain.first else { fail("soltool render <out.png> [--family f] [--hour h] [--size WxH] …") }
         let renderer = try WallpaperRenderer()
         let moment = options.moment(options.look, hour: 18)
         let (image, stats) = try renderer.image(moment, size: options.size("size", PixelSize(1600, 900)))
@@ -158,7 +158,7 @@ do {
                      samples, rate, sorted[sorted.count / 2] * 1000, sorted.last! * 1000, sorted[sorted.count / 2] * rate * 100))
     case "sheet":
         // Families, or looks from files, down; one option varied across.
-        guard let out = options.plain.first else { fail("hgtool sheet <out.png> [look.conf …] [--families a,b] [--vary hour=6,12,18] …") }
+        guard let out = options.plain.first else { fail("soltool sheet <out.png> [look.conf …] [--families a,b] [--vary hour=6,12,18] …") }
         let renderer = try WallpaperRenderer()
         let families = options.string("families")?.split(separator: ",").compactMap { Family(rawValue: String($0)) } ?? Family.allCases
         let rows = options.plain.count > 1 ? options.plain.dropFirst().map(readLook) : families.map { var look = Look(); look.family = $0; return look }
@@ -181,12 +181,12 @@ do {
         writePNG(context.makeImage()!, to: out)
     case "export":
         guard let out = options.plain.first else {
-            fail("hgtool export <folder> [--name n] [--kind solar|appearance] [--size 5k|6k|WxH] [--frames n] [--quality q] …")
+            fail("soltool export <folder> [--name n] [--kind solar|appearance] [--size 5k|6k|WxH] [--frames n] [--quality q] …")
         }
         guard let kind = DynamicKind(rawValue: options.string("kind") ?? "solar") else { fail("--kind must be solar or appearance") }
         let job = ExportJob(look: options.look, kind: kind, size: options.size("size", .fiveK), frames: options.int("frames") ?? 16,
                             quality: options.double("quality") ?? 0.9, latitude: options.double("latitude") ?? 45, name: options.string("name") ?? "Test")
-        let exporter = Exporter(renderer: try WallpaperRenderer(), appName: "hgtool", failing: options.int("fail-frame"))
+        let exporter = Exporter(renderer: try WallpaperRenderer(), appName: "soltool", failing: options.int("fail-frame"))
         let trace = options.string("trace") != nil
         let result = try exporter.export(job, to: URL(fileURLWithPath: out)) { drawn in
             if trace { print(String(format: "  drawn %2d  footprint %4.0f MB  peak %4.0f MB", drawn, Footprint.now, Footprint.peak)) }
@@ -195,7 +195,7 @@ do {
                      result.frames, result.seconds, result.gpuSeconds, result.tiles, Double(result.bytes) / 1e6, Footprint.peak))
         print(result.wallpaper.path)
     case "inspect":
-        guard let path = options.plain.first else { fail("hgtool inspect <file.heic>") }
+        guard let path = options.plain.first else { fail("soltool inspect <file.heic>") }
         guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil), CGImageSourceGetCount(source) > 0 else {
             fail("not an image: \(path)")
         }
@@ -213,7 +213,7 @@ do {
             fail("no dynamic wallpaper tag")
         }
     case "icon":
-        guard let out = options.plain.first else { fail("hgtool icon <AppIcon.appiconset>") }
+        guard let out = options.plain.first else { fail("soltool icon <AppIcon.appiconset>") }
         let master = try icon(try WallpaperRenderer())
         var entries: [String] = []
         for points in [16, 32, 128, 256, 512] {
@@ -226,7 +226,7 @@ do {
         let contents = "{\n  \"images\" : [\n\(entries.joined(separator: ",\n"))\n  ],\n  \"info\" : { \"author\" : \"xcode\", \"version\" : 1 }\n}\n"
         try contents.write(toFile: "\(out)/Contents.json", atomically: true, encoding: .utf8)
     default:
-        fail("usage: hgtool render|live|sheet|export|inspect|icon …")
+        fail("usage: soltool render|live|sheet|export|inspect|icon …")
     }
 } catch {
     fail(error.localizedDescription)

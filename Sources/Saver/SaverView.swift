@@ -5,16 +5,16 @@ import WallpaperConfig
 import WallpaperEngine
 import os
 
-/// A HorizonGlass wallpaper that moves. macOS loads this bundle into a sandboxed process of its own
+/// A Solstice wallpaper that moves. macOS loads this bundle into a sandboxed process of its own
 /// (legacyScreenSaver) and makes one view per display, and one for the preview in System Settings.
 #if DEBUG
-@objc(HorizonGlassDevSaverView)  // macOS may load a release and a Debug build into one process
+@objc(SolsticeDevSaverView)  // macOS may load a release and a Debug build into one process
 #else
-@objc(HorizonGlassSaverView)
+@objc(SolsticeSaverView)
 #endif
 final class SaverView: ScreenSaverView {
-    /// Read them with: log show --last 10m --predicate 'subsystem == "tech.tekkiech.horizonglass.saver"'
-    private static let log = Logger(subsystem: "tech.tekkiech.horizonglass.saver", category: "saver")
+    /// Read them with: log show --last 10m --predicate 'subsystem == "tech.tekkiech.solstice.saver"'
+    private static let log = Logger(subsystem: "tech.tekkiech.solstice.saver", category: "saver")
     private static var made = 0
     private static let views = NSHashTable<SaverView>.weakObjects()
     /// The movement of this run, the same for all displays.
@@ -59,7 +59,7 @@ final class SaverView: ScreenSaverView {
 
     /// What the app was last asked to show here. In the sandbox the home folder is a container, so it is looked up.
     private static func savedSettings() -> SaverSettings {
-        let name = bundle.object(forInfoDictionaryKey: "HGSupportFolder") as? String ?? "HorizonGlass"
+        let name = bundle.object(forInfoDictionaryKey: "SolSupportFolder") as? String ?? "Solstice"
         let home = getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
         let folder = name.hasPrefix("/") ? name : "\(home)/Library/Application Support/\(name)"
         return SaverSettings(in: URL(fileURLWithPath: folder)) ?? SaverSettings(look: Look(), latitude: HomeLatitude.estimate())

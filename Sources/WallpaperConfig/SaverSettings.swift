@@ -23,7 +23,7 @@ public struct SaverSettings: Equatable, Sendable {
     }
 
     public func write(in folder: URL) throws {
-        var conf = ConfFile(text: "# What the HorizonGlass screen saver shows. The app replaces this file when you click “Use as Screen Saver”.\n")
+        var conf = ConfFile(text: "# What the Solstice screen saver shows. The app replaces this file when you click “Use as Screen Saver”.\n")
         look.write(into: &conf)
         conf.set("latitude", String(Int(latitude.rounded())))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -3,7 +3,7 @@ import Foundation
 /// A hidden folder inside the output folder where a wallpaper is made. Its name holds this process's
 /// number, so one left by a crash can be told from one in use.
 public struct PartialFolder: Sendable {
-    static let prefix = ".HorizonGlass-partial-"
+    static let prefix = ".Solstice-partial-"
 
     let parent: URL
     let url: URL
@@ -63,6 +63,6 @@ public struct PartialFolder: Sendable {
         var path = [CChar](repeating: 0, count: 4096)
         guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return false }
         let executable = String(decoding: path.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
-        return executable.hasSuffix("/HorizonGlass") || executable.hasSuffix("/hgtool")
+        return executable.hasSuffix("/Solstice") || executable.hasSuffix("/soltool")
     }
 }

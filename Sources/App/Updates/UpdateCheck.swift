@@ -40,7 +40,7 @@ final class UpdateCheck {
     init(options: LaunchOptions) {
         let info = Bundle.main.infoDictionary ?? [:]
         currentVersion = options.updateVersion ?? info["CFBundleShortVersionString"] as? String ?? "0"
-        let repository = info["HGUpdateRepository"] as? String ?? ""
+        let repository = info["SolUpdateRepository"] as? String ?? ""
         feed = options.updateFeed ?? URL(string: "https://api.github.com/repos/\(repository)/releases/latest")
         installsAtOnce = options.installUpdate
     }
@@ -78,7 +78,7 @@ final class UpdateCheck {
             lastChecked = .now
             lastError = nil
             let version = latest.tag_name.hasPrefix("v") ? String(latest.tag_name.dropFirst()) : latest.tag_name
-            func asset(_ suffix: String) -> URL? { latest.assets.first { $0.name == "HorizonGlass-\(version)-arm64.zip\(suffix)" }?.browser_download_url }
+            func asset(_ suffix: String) -> URL? { latest.assets.first { $0.name == "Solstice-\(version)-arm64.zip\(suffix)" }?.browser_download_url }
             let isNew = !latest.draft && !latest.prerelease && Version.isNewer(version, than: currentVersion)
             available = isNew ? Release(version: version, page: latest.html_url, zip: asset(""), checksum: asset(".sha256")) : nil
             Log.write("update check: latest \(version), this build \(currentVersion), \(isNew ? "update available" : "up to date")")

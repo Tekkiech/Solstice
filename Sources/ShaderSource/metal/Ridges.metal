@@ -1,7 +1,7 @@
 #line 2 "Ridges.metal"
 // Ribbons & Ridges: thick sheets that overlap and flow in step, lit from the sun's side.
 
-static float ridgeHeight(float x, float i, constant HGScene &s) {
+static float ridgeHeight(float x, float i, constant SolScene &s) {
     uint seed = s.seed * 13u + 5u;
     float n = float(s.layers);
     float t = (i + 0.5) / n;
@@ -20,7 +20,7 @@ static float ridgeHeight(float x, float i, constant HGScene &s) {
     return base + tilt + s.relief * mix(0.24, 0.36, t) * wave;
 }
 
-static Edge ridgeEdge(float x, float i, constant HGScene &s) {
+static Edge ridgeEdge(float x, float i, constant SolScene &s) {
     const float h = 0.004;
     float l = ridgeHeight(x - h, i, s), r = ridgeHeight(x + h, i, s);
     Edge e;
@@ -29,9 +29,9 @@ static Edge ridgeEdge(float x, float i, constant HGScene &s) {
     return e;
 }
 
-kernel void hg_ridges_tables(constant HGScene &s [[buffer(0)]], device float2 *table [[buffer(3)]], uint at [[thread_position_in_grid]]) {
+kernel void sol_ridges_tables(constant SolScene &s [[buffer(0)]], device float2 *table [[buffer(3)]], uint at [[thread_position_in_grid]]) {
     if (at < OUTLINES) return;
-    Point o = outlinePoint(at, HG_EDGE, s);
+    Point o = outlinePoint(at, SOL_EDGE, s);
     if (o.layer >= s.layers) return;
     Edge e = ridgeEdge(o.x, float(o.layer), s);
     table[at] = float2(e.y, e.slope);
@@ -39,7 +39,7 @@ kernel void hg_ridges_tables(constant HGScene &s [[buffer(0)]], device float2 *t
 
 struct Ridges {
     static constant bool knowsSharp = true;
-    static float3 shade(float2 p, float pixel, constant HGScene &s, Table table, thread bool &sharp) {
+    static float3 shade(float2 p, float pixel, constant SolScene &s, Table table, thread bool &sharp) {
         int n = int(s.layers);
         for (int i = n - 1; i >= 0; i--) {
             Edge e = edgeAt(p.x, i, s, table);

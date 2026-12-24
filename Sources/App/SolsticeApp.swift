@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct HorizonGlassApp: App {
+struct SolsticeApp: App {
     @State private var controller = AppController()
 
     var body: some Scene {

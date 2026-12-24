@@ -1,7 +1,7 @@
 #line 2 "Crests.metal"
 // Glass Crests: clear waves in front of a soft field of colour. Each one bends what lies behind it.
 
-static float crestHeight(float x, float i, constant HGScene &s) {
+static float crestHeight(float x, float i, constant SolScene &s) {
     uint seed = s.seed * 23u + 11u;
     float n = float(s.layers);
     float t = (i + 0.5) / n;
@@ -15,7 +15,7 @@ static float crestHeight(float x, float i, constant HGScene &s) {
     return base + s.relief * mix(0.22, 0.32, t) * wave * (1 + 0.05 * sway(i * 1.3 + 0.7, s));
 }
 
-static Edge crestEdge(float x, float i, constant HGScene &s) {
+static Edge crestEdge(float x, float i, constant SolScene &s) {
     const float h = 0.004;
     Edge e;
     e.y = crestHeight(x, i, s);
@@ -23,7 +23,7 @@ static Edge crestEdge(float x, float i, constant HGScene &s) {
     return e;
 }
 
-kernel void hg_crests_tables(constant HGScene &s [[buffer(0)]], device float2 *table [[buffer(3)]], uint at [[thread_position_in_grid]]) {
+kernel void sol_crests_tables(constant SolScene &s [[buffer(0)]], device float2 *table [[buffer(3)]], uint at [[thread_position_in_grid]]) {
     if (at < OUTLINES) {
         uint i = at / 2;
         float3 c;
@@ -38,13 +38,13 @@ kernel void hg_crests_tables(constant HGScene &s [[buffer(0)]], device float2 *t
         }
         table[at] = at % 2 == 0 ? c.xy : float2(c.z, 0);
     } else if (at < DRIFTS) {
-        Point o = outlinePoint(at, HG_EDGE, s);
+        Point o = outlinePoint(at, SOL_EDGE, s);
         if (o.layer >= s.layers) return;
         Edge e = crestEdge(o.x, float(o.layer), s);
         table[at] = float2(e.y, e.slope);
     } else {
-        uint2 c = uint2((at - DRIFTS) % HG_FIELD_W, (at - DRIFTS) / HG_FIELD_W);
-        float2 p = float2(c) / float2(HG_FIELD_W - 1, HG_FIELD_H - 1) * covered(s) - HG_MARGIN;
+        uint2 c = uint2((at - DRIFTS) % SOL_FIELD_W, (at - DRIFTS) / SOL_FIELD_W);
+        float2 p = float2(c) / float2(SOL_FIELD_W - 1, SOL_FIELD_H - 1) * covered(s) - SOL_MARGIN;
         float2 q = p * 0.9 + 0.35 * float2(noise(p * 0.8, s.seed + 51), noise(p * 0.8 + 4.1, s.seed + 52))
                  + 0.12 * float2(sway(0, s), sway(1.6, s));
         table[at] = float2(noise(q, s.seed + 53), noise(q * 1.3 + 7.7, s.seed + 54));
@@ -53,16 +53,16 @@ kernel void hg_crests_tables(constant HGScene &s [[buffer(0)]], device float2 *t
 
 static float3 colourAt(uint i, Table table) { return float3(table[2 * i], table[2 * i + 1].x); }
 
-static float2 driftsAt(float2 p, constant HGScene &s, Table table) {
-    float2 at = saturate((p + HG_MARGIN) / covered(s)) * float2(HG_FIELD_W - 1, HG_FIELD_H - 1);
-    uint2 c = min(uint2(at), uint2(HG_FIELD_W - 2, HG_FIELD_H - 2));
+static float2 driftsAt(float2 p, constant SolScene &s, Table table) {
+    float2 at = saturate((p + SOL_MARGIN) / covered(s)) * float2(SOL_FIELD_W - 1, SOL_FIELD_H - 1);
+    uint2 c = min(uint2(at), uint2(SOL_FIELD_W - 2, SOL_FIELD_H - 2));
     float2 f = at - float2(c);
-    uint k = DRIFTS + c.y * HG_FIELD_W + c.x;
-    return mix(mix(table[k], table[k + 1], f.x), mix(table[k + HG_FIELD_W], table[k + HG_FIELD_W + 1], f.x), f.y);
+    uint k = DRIFTS + c.y * SOL_FIELD_W + c.x;
+    return mix(mix(table[k], table[k + 1], f.x), mix(table[k + SOL_FIELD_W], table[k + SOL_FIELD_W + 1], f.x), f.y);
 }
 
 /// What the glass stands in front of: the sky with two broad drifts of colour.
-static float3 field(float2 p, constant HGScene &s, Table table) {
+static float3 field(float2 p, constant SolScene &s, Table table) {
     float3 c = backdrop(p.y, s);
     float2 drifts = driftsAt(p, s, table);
     float below = smoothstep(0.12, -0.42, p.y - s.horizon);
@@ -84,7 +84,7 @@ struct Crests {
 
     /// Takes a view past crest i. Where it meets the rounded edge without a `bend`, nothing is done and the
     /// answer is false: there the colours part.
-    static bool pass(thread View &v, int i, float bend, float pixel, thread const Lamp &lamp, constant HGScene &s, Table table) {
+    static bool pass(thread View &v, int i, float bend, float pixel, thread const Lamp &lamp, constant SolScene &s, Table table) {
         float t = s.layers > 1 ? float(i) / float(s.layers - 1) : 0.5;
         Edge e = edgeAt(v.p.x, i, s, table);
         float along = 1 / sqrt(1 + e.slope * e.slope);
@@ -134,7 +134,7 @@ struct Crests {
     }
 
     static constant bool knowsSharp = true;
-    static float3 shade(float2 p, float pixel, constant HGScene &s, Table table, thread bool &sharp) {
+    static float3 shade(float2 p, float pixel, constant SolScene &s, Table table, thread bool &sharp) {
         Lamp lamp;
         lamp.toSun = normalize(float3((s.sun.x - p.x) * 0.9, 0.9, 0.7));
         lamp.halfway = normalize(lamp.toSun + float3(0, 0, 1));

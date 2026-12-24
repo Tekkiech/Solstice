@@ -2,7 +2,7 @@
 // Horizon Light: a low sun over water, with headlands reaching in from the sides.
 
 /// Thin cloud streaks above the horizon: how much of them covers this point.
-static float cloudCover(float2 p, constant HGScene &s) {
+static float cloudCover(float2 p, constant SolScene &s) {
     float e = (p.y - s.horizon) / (1 - s.horizon);
     float band = smoothstep(0.03, 0.16, e) * (1 - smoothstep(0.30, 0.85, e));
     if (band <= 0) return 0;
@@ -14,7 +14,7 @@ static float cloudCover(float2 p, constant HGScene &s) {
 }
 
 /// The sky with everything in it but the sun's disc. `sharp` is set where there is a star.
-static float3 openSky(float2 p, float pixel, constant HGScene &s, thread bool &sharp) {
+static float3 openSky(float2 p, float pixel, constant SolScene &s, thread bool &sharp) {
     float3 sun = sunlight(p, s);
     float3 light = linear(backdrop(p.y, s)) + sun;
     if (s.night > 0) {
@@ -31,11 +31,11 @@ static float3 openSky(float2 p, float pixel, constant HGScene &s, thread bool &s
 /// A headland at one x: its waterline, its height, how steep its outline is there, and how near it is (0 far, 1 near).
 struct Land { float base; float top; float rise; float t; };
 
-static float landNearness(uint i, constant HGScene &s) { return s.layers > 1 ? float(i) / (float(s.layers) - 1) : 0.6; }
-static float waterline(float t, constant HGScene &s) { return s.horizon - 0.115 * t * t; }
+static float landNearness(uint i, constant SolScene &s) { return s.layers > 1 ? float(i) / (float(s.layers) - 1) : 0.6; }
+static float waterline(float t, constant SolScene &s) { return s.horizon - 0.115 * t * t; }
 
 /// Headland i, 0 the farthest. Each rises from one side of the picture and runs out to sea.
-static float landTop(float x, uint i, constant HGScene &s) {
+static float landTop(float x, uint i, constant SolScene &s) {
     float a = aspect(s), t = landNearness(i, s);
     uint seed = s.seed * 31u + i * 101u;
     // Most land gathers on one side, chosen by the seed, so the light keeps an open stretch of sea.
@@ -48,17 +48,17 @@ static float landTop(float x, uint i, constant HGScene &s) {
     return waterline(t, s) + height * (0.82 + 0.55 * rough) - 0.012;
 }
 
-kernel void hg_horizon_tables(constant HGScene &s [[buffer(0)]], device float2 *table [[buffer(3)]], uint at [[thread_position_in_grid]]) {
+kernel void sol_horizon_tables(constant SolScene &s [[buffer(0)]], device float2 *table [[buffer(3)]], uint at [[thread_position_in_grid]]) {
     if (at < OUTLINES) return;
-    Point o = outlinePoint(at, HG_LAND, s);
+    Point o = outlinePoint(at, SOL_LAND, s);
     if (o.layer < s.layers) table[at] = float2(landTop(o.x, o.layer, s), 0);
 }
 
-static Land landAt(float x, int i, constant HGScene &s, Table table) {
+static Land landAt(float x, int i, constant SolScene &s, Table table) {
     Land land;
     land.t = landNearness(uint(i), s);
     land.base = waterline(land.t, s);
-    land.top = outline(x, i, HG_LAND, s, table, land.rise).x;
+    land.top = outline(x, i, SOL_LAND, s, table, land.rise).x;
     return land;
 }
 
@@ -66,7 +66,7 @@ static Land landAt(float x, int i, constant HGScene &s, Table table) {
 static bool nearOutline(float y, Land land, float pixel) { return abs(y - land.top) < pixel * (1.5 + min(abs(land.rise), 6.0)); }
 
 /// Colour of a headland at height y above its own waterline.
-static float3 landColour(float2 p, Land land, constant HGScene &s) {
+static float3 landColour(float2 p, Land land, constant SolScene &s) {
     float3 c = body(land.t, s);
     float height = p.y - land.base;
     // Air between us and the land, and mist lying on the water.
@@ -79,7 +79,7 @@ static float3 landColour(float2 p, Land land, constant HGScene &s) {
 
 struct Horizon {
     static constant bool knowsSharp = true;
-    static float3 shade(float2 p, float pixel, constant HGScene &s, Table table, thread bool &sharp) {
+    static float3 shade(float2 p, float pixel, constant SolScene &s, Table table, thread bool &sharp) {
         sharp = abs(p.y - s.horizon) < 1.5 * pixel;
         // Nearest first. Land stands on its own waterline, which is lower the nearer it is.
         for (int i = int(s.layers) - 1; i >= 0; i--) {

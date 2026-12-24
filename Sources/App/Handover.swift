@@ -7,7 +7,7 @@ import os
 
 /// Lets the wallpaper come to rest when the screen saver ends, as macOS's own moving wallpapers do.
 ///
-/// The HorizonGlass screen saver tells when it began to move. When macOS ends it, windows between the wallpaper
+/// The Solstice screen saver tells when it began to move. When macOS ends it, windows between the wallpaper
 /// and the desktop icons carry on with the same movement, let it settle and fade to the wallpaper, which is the
 /// same picture at rest. At any other time nothing is drawn and there is no window.
 @MainActor
@@ -86,7 +86,7 @@ final class Handover: NSObject {
 
     // MARK: Is it the same picture?
 
-    /// What a display's wallpaper was made from, if HorizonGlass made it.
+    /// What a display's wallpaper was made from, if Solstice made it.
     private static func look(on screen: NSScreen) -> Look? {
         guard let file = NSWorkspace.shared.desktopImageURL(for: screen),
               let manifest = try? Manifest(contentsOf: file.deletingLastPathComponent().appendingPathComponent("manifest.json")),

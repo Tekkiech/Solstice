@@ -36,7 +36,7 @@ public struct Preferences: Equatable, Sendable {
                 pictures: URL = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]) {
         func value<T>(_ key: Key, _ type: T.Type = T.self) -> T? { defaults.object(forKey: key.rawValue) as? T }
         latitude = home
-        outputFolder = pictures.appendingPathComponent("HorizonGlass", isDirectory: true)
+        outputFolder = pictures.appendingPathComponent("Solstice", isDirectory: true)
         if let kind = DynamicKind(rawValue: value(.exportKind) ?? "") { self.kind = kind }
         if let size = ExportSize(rawValue: value(.exportSize) ?? "") { self.size = size }
         if let frames: Int = value(.exportFrames) { self.frames = min(max(frames, Self.frameCounts.lowerBound), Self.frameCounts.upperBound) }

@@ -3,7 +3,7 @@ import XCTest
 
 /// A folder that is removed when the test ends.
 func temporaryFolder(_ test: XCTestCase) -> URL {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("hg-test-\(UUID().uuidString)", isDirectory: true)
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("sol-test-\(UUID().uuidString)", isDirectory: true)
     try! FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     test.addTeardownBlock { try? FileManager.default.removeItem(at: url) }
     return url
@@ -286,11 +286,11 @@ final class SaverSettingsTests: XCTestCase {
 
 final class PreferencesTests: XCTestCase {
     func testOnlyChangesAreStored() {
-        let suite = "hg-test-\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite)!
+        let suite = "sol-test-\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let pictures = URL(fileURLWithPath: "/pictures")
         let old = Preferences(defaults, latitude: 52, pictures: pictures)
-        XCTAssertEqual(old.outputFolder.path, "/pictures/HorizonGlass")
+        XCTAssertEqual(old.outputFolder.path, "/pictures/Solstice")
         var new = old
         new.frames = 12
         new.size = .sixK
@@ -306,7 +306,7 @@ final class PreferencesTests: XCTestCase {
     }
 
     func testSwitchesAreRemembered() {
-        let suite = "hg-test-\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite)!
+        let suite = "sol-test-\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let old = Preferences(defaults)
         XCTAssertTrue(old.settlesOnDesktop && old.checksForUpdates, "both are on until someone turns them off")

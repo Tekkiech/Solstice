@@ -1,10 +1,12 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import Metal
 import SwiftUI
 import WallpaperConfig
 import WallpaperEngine
 import WallpaperPacker
+import os
 
 // Development tool: draws, exports and inspects wallpapers with the app's own libraries.
 
@@ -131,6 +133,24 @@ do {
         writePNG(image, to: out)
         print(String(format: "%@ hour %.2f altitude %.1f: gpu %.1f ms, %d tiles, longest %.1f ms, setup %.0f ms", moment.look.family.rawValue,
                      moment.hour, moment.sun.altitude, stats.gpu * 1000, stats.tiles, stats.longestTile * 1000, renderer.setupSeconds * 1000))
+    case "live":
+        // Draws as a screen saver does, without a display, and says what that costs.
+        let size = options.size("size", PixelSize(3024, 1964)), rate = options.double("rate") ?? 60, samples = options.int("samples") ?? 2
+        let live = try LiveRenderer(options.look.family), count = Int((options.double("seconds") ?? 2) * rate)
+        let description = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgr10a2Unorm, width: size.width, height: size.height, mipmapped: false)
+        (description.usage, description.storageMode) = (.shaderWrite, .private)
+        let texture = live.device.makeTexture(descriptor: description)!, times = OSAllocatedUnfairLock(initialState: [Double]())
+        let start = ContinuousClock.now
+        for i in 0..<count {
+            var moment = Moment(look: options.look, curve: options.curve, hour: options.double("hour") ?? 10.5)
+            moment.moving = Double(i) / rate
+            try live.draw(moment, samples: samples, into: texture) { seconds in times.withLock { $0.append(seconds) } }
+            Thread.sleep(until: .now + max(Double(i + 1) / rate - start.duration(to: .now).seconds, 0))
+        }
+        Thread.sleep(forTimeInterval: 0.2)
+        let sorted = times.withLock { $0.dropFirst(count / 4).sorted() }
+        print(String(format: "%@ %@ %d samples %.0f a second: gpu %.1f ms a picture, longest %.1f, busy %.0f%%", options.look.family.rawValue, size.description,
+                     samples, rate, sorted[sorted.count / 2] * 1000, sorted.last! * 1000, sorted[sorted.count / 2] * rate * 100))
     case "sheet":
         // Families, or looks from files, down; one option varied across.
         guard let out = options.plain.first else { fail("hgtool sheet <out.png> [look.conf …] [--families a,b] [--vary hour=6,12,18] …") }
@@ -201,7 +221,7 @@ do {
         let contents = "{\n  \"images\" : [\n\(entries.joined(separator: ",\n"))\n  ],\n  \"info\" : { \"author\" : \"xcode\", \"version\" : 1 }\n}\n"
         try contents.write(toFile: "\(out)/Contents.json", atomically: true, encoding: .utf8)
     default:
-        fail("usage: hgtool render|sheet|export|inspect|icon …")
+        fail("usage: hgtool render|live|sheet|export|inspect|icon …")
     }
 } catch {
     fail(error.localizedDescription)

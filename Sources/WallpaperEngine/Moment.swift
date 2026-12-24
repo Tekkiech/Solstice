@@ -19,6 +19,8 @@ public struct Moment: Hashable, Sendable {
     public let look: Look
     public let hour: Double
     public let sun: SunPosition
+    /// Seconds the picture has been moving. At 0 it is the still that an export saves.
+    public var moving = 0.0
     /// The sun crosses the picture from the side it rises on.
     private let mirrored: Bool
 
@@ -64,6 +66,10 @@ public struct Moment: Hashable, Sendable {
         scene.layers = UInt32(look.layers)
         scene.seed = UInt32(look.seed)
         scene.samples = UInt32(samples)
+        scene.drift = Float(moving)
+        // Whole turns are left out here, in double precision: after hours a float would move in steps.
+        scene.sway = SIMD2(Float((moving / 17).truncatingRemainder(dividingBy: 1) * 2 * .pi),
+                           Float((moving / 29).truncatingRemainder(dividingBy: 1) * 2 * .pi))
         return scene
     }
 

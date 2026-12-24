@@ -77,12 +77,14 @@ targets:
         OTHER_CFLAGS: -std=gnu23
         WARNING_CFLAGS: -Wall -Wextra
         GCC_TREAT_WARNINGS_AS_ERRORS: YES
+        ARCHS: arm64 arm64e
 
   # The settings file, presets, preferences and the log.
   WallpaperConfig:
     type: library.static
     platform: macOS
     sources: [Sources/WallpaperConfig]
+    settings: {base: {ARCHS: arm64 arm64e}}  # for the screen saver
 
   # Sun, colour and Metal.
   WallpaperEngine:
@@ -92,6 +94,7 @@ targets:
     dependencies:
       - target: ShaderSource
       - target: WallpaperConfig
+    settings: {base: {ARCHS: arm64 arm64e}}
 
   # HEIC, dynamic tags, manifest.
   WallpaperPacker:
@@ -101,6 +104,35 @@ targets:
     dependencies:
       - target: WallpaperEngine
       - target: WallpaperConfig
+
+  # A wallpaper that moves, as a screen saver. macOS loads it into a sandboxed process of its own.
+  # scripts/install-saver.sh gives it a look and puts it in place.
+  HorizonGlassSaver:
+    type: bundle
+    platform: macOS
+    sources: [Sources/Saver]
+    # XcodeGen links libraries into apps by itself, but not into bundles.
+    dependencies:
+      - {target: WallpaperConfig, link: true}
+      - {target: WallpaperEngine, link: true}
+      - {target: ShaderSource, link: true}
+    info:
+      path: Sources/Saver/Info.plist
+      properties:
+        CFBundleDisplayName: HorizonGlass
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSPrincipalClass: HorizonGlassSaverView
+    settings:
+      base:
+        PRODUCT_NAME: HorizonGlass
+        PRODUCT_MODULE_NAME: HorizonGlassSaver
+        PRODUCT_BUNDLE_IDENTIFIER: tech.tekkiech.horizonglass.saver
+        WRAPPER_EXTENSION: saver
+        # macOS's screen saver process is arm64e and may refuse plain arm64.
+        ARCHS: arm64 arm64e
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
 
   # Renders, exports and inspects without the app. For gates and screenshots; not shipped.
   hgtool:
@@ -131,6 +163,7 @@ schemes:
     build:
       targets:
         HorizonGlass: all
+        HorizonGlassSaver: all
         hgtool: all
         HorizonGlassTests: [test]
     test:

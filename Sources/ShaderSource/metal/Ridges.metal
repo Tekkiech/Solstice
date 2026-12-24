@@ -11,8 +11,8 @@ static float ridgeHeight(float x, float i, constant HGScene &s) {
     float drift = i * pick(seed, 8, 0.30, 0.62) * 6.0 / n;
     float k = pick(seed, 1, 1.25, 2.0);
     float a = pick(seed, 2, 0, 2 * PI), b = pick(seed, 3, 0, 2 * PI), c = pick(seed, 4, 0, 2 * PI);
-    float bend = 0.55 * sin(x * k * 0.62 + b - drift * 0.7);
-    float wave = 0.66 * sin(x * k + a + drift + bend)
+    float bend = 0.55 * sin(x * k * 0.62 + b - drift * 0.7 + 0.40 * sway(i * 0.5 + 1.6, s));
+    float wave = 0.66 * sin(x * k + a + drift + bend + 0.42 * sway(i * 0.6, s))
                + 0.26 * sin(x * k * 1.93 + c + drift * 1.7)
                + 0.09 * sin(x * k * 3.40 + b + drift * 2.6);
     float tilt = (x - aspect(s) * 0.5) * pick(seed, 5, -0.22, 0.22) * (1 - t);
@@ -32,7 +32,8 @@ static Edge ridgeEdge(float x, float i, constant HGScene &s) {
 }
 
 struct Ridges {
-    static float3 shade(float2 p, float pixel, constant HGScene &s) {
+    static constant bool knowsSharp = false;
+    static float3 shade(float2 p, float pixel, constant HGScene &s, Table, thread bool &) {
         int n = int(s.layers);
         for (int i = n - 1; i >= 0; i--) {
             Edge e = ridgeEdge(p.x, float(i), s);

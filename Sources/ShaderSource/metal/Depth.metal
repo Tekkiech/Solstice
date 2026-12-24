@@ -13,7 +13,7 @@ static float rimDistance(float2 p, float k, constant HGScene &s, thread float2 &
     float radius = mix(0.80, 0.075, pow(z, 0.78));
     float2 v = (p - centre) / float2(1.52, 1.0);
     float r = length(v), angle = atan2(v.y, v.x);
-    float twist = k * pick(seed, 6, 0.16, 0.34) * 6.0 / n;
+    float twist = k * pick(seed, 6, 0.16, 0.34) * 6.0 / n + 0.32 * sway(k * 0.45, s);
     float shape = 0.52 * sin(2 * angle + pick(seed, 1, 0, 2 * PI) + twist)
                 + 0.32 * sin(3 * angle + pick(seed, 2, 0, 2 * PI) - twist * 1.4)
                 + 0.13 * sin(5 * angle + pick(seed, 3, 0, 2 * PI) + twist * 2.1);
@@ -22,7 +22,8 @@ static float rimDistance(float2 p, float k, constant HGScene &s, thread float2 &
 }
 
 struct Depth {
-    static float3 shade(float2 p, float pixel, constant HGScene &s) {
+    static constant bool knowsSharp = false;
+    static float3 shade(float2 p, float pixel, constant HGScene &s, Table, thread bool &) {
         int n = int(s.layers);
         float3 light = 0;
         float through = 1;   // how much of what lies behind still shows

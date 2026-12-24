@@ -44,6 +44,26 @@ public struct SolarCurve: Equatable, Sendable {
         return SunPosition(altitude: asin(min(max(up, -1), 1)).degrees, azimuth: azimuth)
     }
 
+    /// The hour at which the sun stands this high here, on the same side of noon. Where it never gets that high
+    /// or low, noon or midnight.
+    ///
+    /// macOS chooses a wallpaper's picture by the height of the real sun, not by the clock. In winter that
+    /// makes a morning picture of late forenoon. Whatever wants to match the desktop has to do the same.
+    public func hour(matching sun: SunPosition) -> Double {
+        let phi = latitude.radians, delta = declination.radians
+        let c = (sin(sun.altitude.radians) - sin(phi) * sin(delta)) / (cos(phi) * cos(delta))
+        let away = acos(min(max(c, -1), 1)).degrees / 15
+        return (sun.azimuth < 180 ? 12 - away : 12 + away).wrapped(24)
+    }
+
+    /// The hour a wallpaper drawn along this curve shows at a moment. Longitude is not known, so clocks are
+    /// taken to follow the sun, apart from summer time.
+    public func hour(at date: Date, in calendar: Calendar = .current) -> Double {
+        let clock = date.timeIntervalSince(calendar.startOfDay(for: date)) - calendar.timeZone.daylightSavingTimeOffset(for: date)
+        let today = SolarCurve(latitude: latitude, dayOfYear: calendar.ordinality(of: .day, in: .year, for: date) ?? 80)
+        return hour(matching: today.sun(at: clock / 3600))
+    }
+
     private func hourAngle(_ hour: Double) -> Double { ((hour - 12) * 15).radians }
 
     /// Sunrise and sunset, or nil if the sun does not cross the horizon that day.

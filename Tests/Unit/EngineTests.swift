@@ -1,3 +1,4 @@
+import Metal
 import XCTest
 import simd
 @testable import WallpaperConfig
@@ -27,6 +28,23 @@ final class SolarCurveTests: XCTestCase {
         XCTAssertEqual(curve.sun(at: 12).altitude, 61.9, accuracy: 0.2)
         let day = try XCTUnwrap(curve.daylight)
         XCTAssertEqual(day.upperBound - day.lowerBound, 16.4, accuracy: 0.3)
+    }
+
+    /// Matches what macOS did on 24 December 2026 at 10:40 in London: it showed the wallpaper's picture for 6:46,
+    /// with the sun 7 degrees up, not the one for 10:30.
+    func testTheRealSunDecides() throws {
+        let curve = SolarCurve(latitude: 52)
+        for hour in [0.5, 6.0, 9.25, 11.9, 12.1, 17.6, 23] { XCTAssertEqual(curve.hour(matching: curve.sun(at: hour)), hour, accuracy: 0.01) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/London"))
+        func hour(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int = 0) throws -> Double {
+            curve.hour(at: try XCTUnwrap(calendar.date(from: .init(year: 2026, month: month, day: day, hour: hour, minute: minute))), in: calendar)
+        }
+        XCTAssertEqual(curve.sun(at: try hour(12, 24, 10, 40)).altitude, 12.6, accuracy: 0.3)
+        XCTAssertLessThan(try hour(12, 24, 10, 40), 8)
+        XCTAssertEqual(try hour(3, 21, 9), 9, accuracy: 0.1, "on the day the curve is drawn for, it is the clock")
+        XCTAssertGreaterThan(try hour(6, 21, 13), 11.9, "noon in summer time")
+        XCTAssertGreaterThan(try hour(12, 24, 15), 16, "afternoon stays afternoon")
     }
 
     func testFramesCoverTheDay() {
@@ -163,6 +181,62 @@ final class RendererTests: XCTestCase {
                     XCTAssertLessThan(black, size.pixels / 50, "\(family) \(look) at \(hour)")
                 }
             }
+        }
+    }
+
+    /// What the screen saver draws after `moving` seconds, as the values a still has.
+    private func livePixels(_ live: LiveRenderer, _ look: Look, _ size: PixelSize, moving: Double = 0) throws -> [UInt32] {
+        let description = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgr10a2Unorm, width: size.width, height: size.height, mipmapped: false)
+        (description.usage, description.storageMode) = (.shaderWrite, .shared)
+        let texture = try XCTUnwrap(live.device.makeTexture(descriptor: description)), drawn = expectation(description: "drawn")
+        var moment = Moment(look: look, curve: SolarCurve(latitude: 45), hour: 17.6)
+        moment.moving = moving
+        try live.draw(moment, samples: 4, into: texture) { _ in drawn.fulfill() }
+        wait(for: [drawn], timeout: 10)
+        var out = [UInt32](repeating: 0, count: size.pixels)
+        out.withUnsafeMutableBytes {
+            texture.getBytes($0.baseAddress!, bytesPerRow: size.width * 4, from: MTLRegionMake2D(0, 0, size.width, size.height), mipmapLevel: 0)
+        }
+        return out
+    }
+
+    private func distance(_ a: UInt32, _ b: UInt32) -> Int {
+        [0, 10, 20].map { abs(Int(a >> $0 & 1023) - Int(b >> $0 & 1023)) }.max()!
+    }
+
+    /// The screen saver starts from the picture on the desktop, so at rest it has to look the same. It takes
+    /// fewer samples where nothing is sharp, which must not show.
+    func testAtRestTheMovingPictureIsTheStill() throws {
+        let size = PixelSize(640, 360), narrow = PixelSize(480, 360)
+        for family in Family.allCases {
+            var look = Look()
+            look.family = family
+            let live = try LiveRenderer(family), still = try pixels(family, size)
+            let far = zip(still, try livePixels(live, look, size)).filter { distance($0, $1) > 12 }.count
+            XCTAssertLessThan(far, 8, "\(family)")
+            // A display of another shape shows the middle of the same picture.
+            let middle = try livePixels(live, look, narrow)
+            let off = (0..<narrow.pixels).filter { distance(middle[$0], still[$0 / 480 * 640 + 80 + $0 % 480]) > 12 }.count
+            XCTAssertLessThan(off, 8, "\(family) on a narrower display")
+        }
+    }
+
+    /// From one picture to the next everything moves a little and nothing jumps.
+    func testItMovesWithoutJumps() throws {
+        let size = PixelSize(300, 200)
+        for family in Family.allCases {
+            var look = Look()
+            look.family = family
+            let live = try LiveRenderer(family)
+            var last = try livePixels(live, look, size, moving: 100), changes: [Double] = []
+            for i in 1...12 {
+                let next = try livePixels(live, look, size, moving: 100 + Double(i) / 60)
+                changes.append(zip(last, next).reduce(0.0) { $0 + Double(distance($1.0, $1.1)) } / Double(size.pixels))
+                last = next
+            }
+            let middle = changes.sorted()[6]
+            XCTAssertGreaterThan(middle, 0.01, "\(family) stands still")
+            XCTAssertLessThan(try XCTUnwrap(changes.max()), middle * 2 + 0.2, "\(family) jumps")
         }
     }
 

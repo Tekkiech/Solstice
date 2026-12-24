@@ -45,8 +45,19 @@ typedef struct {
     hg_uint layers;
     hg_uint seed;
     hg_uint samples;       // per pixel, 1 to 8
-    hg_uint reserved;
+    hg_float drift;        // seconds of movement, for what flows on: water and clouds
+    hg_float2 sway;        // the angles of two slow swings. All three are 0 in a still
 } HGScene;
+
+// What Glass Crests works out once per picture and then only looks up (see Crests.metal). The tables reach
+// beyond the picture because glass bends the view past its edge.
+#define HG_LAYERS 12       // the most a look can have
+#define HG_EDGE 4096       // points along one crest
+#define HG_FIELD_W 512     // points in the colours behind the glass
+#define HG_FIELD_H 384
+#define HG_MARGIN 0.6f     // picture heights
+/// Pairs of numbers in all tables together.
+enum { HG_TABLE = 2 * (HG_LAYERS + 2) + HG_LAYERS * HG_EDGE + HG_FIELD_W * HG_FIELD_H };
 
 /// The part of the picture one dispatch draws.
 typedef struct {

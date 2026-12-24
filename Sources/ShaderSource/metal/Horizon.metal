@@ -6,7 +6,7 @@ static float cloudCover(float2 p, constant HGScene &s) {
     float e = (p.y - s.horizon) / (1 - s.horizon);
     float band = smoothstep(0.03, 0.16, e) * (1 - smoothstep(0.30, 0.85, e));
     if (band <= 0) return 0;
-    float2 q = float2(p.x * 0.95, (p.y - s.horizon) * 6.5);
+    float2 q = float2(p.x * 0.95 + s.drift * 0.010, (p.y - s.horizon) * 6.5);
     q += 0.45 * float2(noise(q * 0.6, s.seed + 31), noise(q * 0.6 + 9.2, s.seed + 32));
     float n = fbm(q, 5, s.seed + 30) * 0.5 + 0.5;
     float edge = mix(0.10, 0.34, s.softness);
@@ -61,7 +61,8 @@ static float3 landColour(float2 p, Land land, constant HGScene &s) {
 }
 
 struct Horizon {
-    static float3 shade(float2 p, float pixel, constant HGScene &s) {
+    static constant bool knowsSharp = false;
+    static float3 shade(float2 p, float pixel, constant HGScene &s, Table, thread bool &) {
         // Nearest first. Land stands on its own waterline, which is lower the nearer it is.
         for (int i = int(s.layers) - 1; i >= 0; i--) {
             Land land;
@@ -77,7 +78,7 @@ struct Horizon {
         float distance = 1 / (below + 0.028);
         // Ripples get finer with distance until a pixel cannot show them.
         float fine = 1 / (1 + pow(distance * distance * pixel * 5.0, 2.0));
-        float2 q = float2(p.x * distance * 0.34, distance * 1.15);
+        float2 q = float2(p.x * distance * 0.34, distance * 1.15 + s.drift * 0.10);
         float swell = fbm(q * float2(1.0, 2.2), 4, s.seed + 400) * fine;
         float chop = fbm(q * float2(3.6, 9.0) + 40, 3, s.seed + 410) * fine;
 

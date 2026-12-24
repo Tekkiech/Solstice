@@ -123,7 +123,7 @@ A Debug build calls itself Solstice dev. It has settings and a screen saver of i
 | Command | What it does |
 |---|---|
 | `xcodebuild test -scheme Solstice -derivedDataPath build/DerivedData` | Runs the unit tests. They leave you with a screen saver for arm64 only, so build again before you try it. |
-| `scripts/gate.zsh` | Runs the app on folders of its own and checks settings, exports, memory, crashes, a full disk, the screen saver, dragging and every screen. Takes about a minute. |
+| `scripts/gate.zsh` | Runs the app on folders of its own and checks settings, exports, memory, crashes, a full disk, the screen saver, dragging and every screen. Takes about a minute. With `--unseen` it leaves out the two checks that bring windows to the front. |
 | `scripts/update-test.zsh` | Offers the updater bad downloads and a good one, signed with a throwaway certificate |
 | `scripts/build-release.sh` | Builds and checks a release zip |
 | `soltool`, next to the Debug app | Draws, exports and inspects wallpapers from Terminal |

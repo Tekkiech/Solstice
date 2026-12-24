@@ -25,14 +25,17 @@ final class StudioWindow: NSObject, NSWindowDelegate {
         // Applications, and would be left with the menus of the app before. So it steps back for a moment, and the Dock comes
         // forward. Not NSApp.hide: that wakes the app before, which may push itself to the front again when it is awake.
         NotificationCenter.default.addObserver(self, selector: #selector(hasSteppedBack), name: NSApplication.didResignActiveNotification, object: nil)
-        perform(#selector(comeForward), with: nil, afterDelay: 0.5)
+        comeForwardSoon(after: 0.5)
         NSApp.setActivationPolicy(.regular)
         NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.activate()
     }
 
     /// While this notification is on its way the app is not done with stepping back, and coming forward mostly fails. So it waits
     /// for the next turn of the run loop.
-    @objc private func hasSteppedBack() { perform(#selector(comeForward), with: nil, afterDelay: 0) }
+    @objc private func hasSteppedBack() { comeForwardSoon(after: 0) }
+
+    /// In every mode of the run loop. By default this waits while a mouse button is held on a control or a menu is open.
+    private func comeForwardSoon(after delay: TimeInterval) { perform(#selector(comeForward), with: nil, afterDelay: delay, inModes: [.common]) }
 
     @objc private func comeForward() {
         NotificationCenter.default.removeObserver(self, name: NSApplication.didResignActiveNotification, object: nil)
@@ -67,6 +70,29 @@ final class StudioWindow: NSObject, NSWindowDelegate {
         }
         window?.performClose(nil)
         await note("closed")
+
+        // Someone presses the red button while the window is closed from elsewhere. AppKit goes on waiting for the button, in a mode of its own
+        // of the run loop, even after it is let go. Opened again, the studio has to come forward all the same.
+        comeForward()
+        try? await Task.sleep(for: .milliseconds(250))
+        mouse(.leftMouseDown)
+        try? await Task.sleep(for: .milliseconds(50))
+        let waits = RunLoop.main.currentMode == .eventTracking
+        window?.close()
+        hasSteppedBack()
+        try? await Task.sleep(for: .milliseconds(300))
+        Log.write("studio: opened again while a mouse button is held waiting=\(waits) window=\(window?.isVisible ?? false)")
+        mouse(.leftMouseUp)
+        window?.close()
+    }
+
+    /// The mouse on the red button, through the app's own queue of events.
+    private func mouse(_ type: NSEvent.EventType) {
+        guard let window, let button = window.standardWindowButton(.closeButton), let event = NSEvent.mouseEvent(
+            with: type, location: button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil), modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1,
+            pressure: type == .leftMouseUp ? 0 : 1) else { return }
+        NSApp.postEvent(event, atStart: false)
     }
 
     static func fill(_ window: NSWindow, with root: some View) {

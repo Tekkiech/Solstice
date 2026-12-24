@@ -9,6 +9,7 @@
 #
 #   scripts/gate.zsh            run everything
 #   scripts/gate.zsh --keep     keep the output folder and print where it is
+#   scripts/gate.zsh --unseen   leave out what takes the front, for when someone is working on this Mac
 set -u
 setopt NULL_GLOB
 zmodload zsh/datetime
@@ -19,7 +20,8 @@ BIN=$APP/Contents/MacOS/Solstice
 SAVER=$APP/Contents/PlugIns/Solstice.saver
 TOOL=$PRODUCTS/soltool
 VERSION=$(sed -nE 's/^ *MARKETING_VERSION: *"?([0-9.]+)"?.*/\1/p' project.yml | head -1)
-KEEP=0; [[ ${1:-} == --keep ]] && KEEP=1
+KEEP=0; (( ${@[(I)--keep]} )) && KEEP=1
+UNSEEN=0; (( ${@[(I)--unseen]} )) && UNSEEN=1
 RUN=$$-$(date +%s)
 SUITE=SolsticeGate-$RUN
 T=$(mktemp -d); mkdir $T/results; : > $T/pids
@@ -249,6 +251,7 @@ check_studio() { # in the Dock while it is open, and an ordinary window
   check "studio: in the Dock while it is open, and others may cover it" has 'studio: open dock=true window=true level=0$'
   check "studio: menus" eval 'has "menu File: Export Wallpaper ⌘E, Close ⌘W" && has "menu View: Look ⌘1, .*General ⌘6$" && has "menu Help: Solstice Help$"'
   check "studio: out of the Dock when it is closed" has 'studio: closed dock=false window=false'
+  check "studio: comes forward although a mouse button is held" has 'studio: opened again while a mouse button is held waiting=true window=true$'
 }
 check_panel() { # the icon, the panel and the studio, used as a person does
   local -a a=("${(@0)$(flags)}"); local walk
@@ -283,8 +286,7 @@ wave sleep cycles drags installer
 wave handover_fast handover_slow
 wave saver
 wave studio
-wave panel
-wave snapshots
+if (( UNSEEN )); then echo "NOT TESTED  panel and snapshots, because they take the front"; else wave panel; wave snapshots; fi
 
 use untouched
 belongings > $T/after; diff $T/before $T/after > $T/diff; result "the user's files, preferences and wallpaper are untouched" $? "$(head -3 $T/diff | tr '\n' ' ')"

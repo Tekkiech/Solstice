@@ -121,6 +121,9 @@ embedded file in its dependency output, so editing a shader rebuilds it.
   that, so a test that puts another app in front has to wait for that app's window.
 - **Whether someone is using the Mac cannot be read from the event counters alone.** `CGEventSource` missed trackpad clicks and swipes that `WindowServer` logged
   (`deferredActivation`, `DoDeferredOrdering`). A click elsewhere brings that app forward, and a full-screen app adds a slide between desktops.
+- **`perform(_:with:afterDelay:)` stands still while a mouse button is held** on a button, stepper or text field, because AppKit then runs the run loop in
+  `eventTracking`. If the window is closed in the meantime, it stays in that mode even after the button is let go. The studio then stepped back and never came
+  forward, in every second opening. With `inModes: [.common]` it does. `--test-studio` presses its own red button to check that.
 - **`NSApp.isActive` is true while only the panel of a `MenuBarExtra` is open.** `NSRunningApplication.current.isActive` is
   not, and that is what macOS goes by.
 - **The panel of a `MenuBarExtra` has to be closed with `dismiss`.** After `NSWindow.close` SwiftUI takes it for open, and the
